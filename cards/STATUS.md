@@ -28,7 +28,7 @@ The first set is finished, all of it, and so are the first and the second round 
 
 **Still to do in the drawings:** `art_drifter` has 8 of its 36 moves done. If the other 28 need nothing, say so in a pull request; if they do, they are yours.
 
-**4. The second set: 18 pieces, 16 of them merged.** `loira` and `sack_race` arrived today and are being read. They follow [AGENTS.md](../AGENTS.md), like the others. One row is one round of three.
+**4. The second set: all 18 pieces are merged.** Six bosses, six bonus stages and six party games. The small things left in them are at the end of [repairs_3](repairs_3.md).
 
 | boss | bonus stage | party game for two |
 |---|---|---|

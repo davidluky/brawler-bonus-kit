@@ -157,3 +157,18 @@ piece, put them in one pull request.
 2. (needed) For about 20 ticks the drawn teeth are up to 200 px in front of the red floor. Slow the drawing from 38 to 50 so that the teeth and the danger travel together. The rules stay.
 3. In the entrance, the sweep, the ring and the eight he becomes the chain, with a round white eye and flat blue. Give the chain the head of the drawings (the first frames of `slither` have it from the side), or at least the same narrow angry eye, the scales and the orange belly.
 4. The chain is born as a pile of capsules under the burst. Let the first joints appear one by one along the path.
+
+**`loira`** (#137), the bell and the wave through the mirror are a lovely ending. The lines come from reading; if a film proves one wrong, say so.
+1. (needed) When both hit the real mirror on the same tick, the second blow is lost: `boss_hurt` puts her at `b.z = 999.0` (502), and `Hero.touches` then misses her, so the lines that share the blow (486) are never reached. Collect both blows first, then throw her out.
+2. (needed) If the blow that breaks the mirror, or one while she is dizzy, crosses 2/3 or 1/3 of her life, the phase starts at once and the throw, the dizzy time and the crack are gone (518 to 536). Let the weakness finish, then change the phase.
+3. (needed) To the left, the door rises on the wrong side, falls the other way and jumps 180 px when it lies down: `strike("slam", ...)` (402) does not keep `side`, and the drawing reads it (1564). Save `side` in the strike.
+4. (needed) The door hurts from tick 41, when it is almost upright, and lies down at 46 (1567). Start the fall earlier, so that it touches the floor on the first dangerous tick.
+5. If the last blow lands on the mirror, it stays crooked for the whole ending (494): let `wob` run down after the victory too.
+
+**`sack_race`** (#138), the coffee beans on the floor and the pelican on top of the loser are very funny.
+1. (needed) A long hop near the line lands out of the picture (408): the winner of the last race can cheer where nobody sees him. Keep `r.to` between 60 and 900.
+2. (needed) The loser falls towards the start (242). If he never left the line, his head and the pelican are out of the picture. Choose the side with room.
+3. (needed) Holding KICK through the hop gives a free elbow on the first tick of the air (560). Ask for a new press, and make a missed elbow cost something in the landing.
+4. A fighter who falls rolls until he stops and cannot play for up to 6 seconds (359 to 382). Let quick presses of JUMP stand him up sooner.
+5. Whoever arrives waits for the other with empty hands (134, 285). Let him cheer, or throw beans at the last one.
+6. When both land beside the pelican on the same tick, the order of the loop decides who gets the point (450 to 457). Look at both landings first, then wake the bird.
