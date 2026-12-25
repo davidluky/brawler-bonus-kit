@@ -143,3 +143,17 @@ piece, put them in one pull request.
 5. The three little houses stand in front of the market like cut paper. Give them a shadow on the pavement and a side wall, or let her use the windows of the backdrop.
 
 **`hammock_war`** (#133), no repair needed. One small thing: whoever wins in the middle of a turn comes back upright in one frame (344 to 348). Eight ticks would do.
+
+**`cheese_wheels`** (#136), the giant wheel stopped with the whole body is one of the best moments of the kit. The lines come from reading; if a film proves one wrong, say so.
+1. (needed) Holding the guard, without walking, brakes the giant with full strength and scores (660 to 661), so one fighter who only stands and blocks can finish it. Let the guard hold his place, slower and with no points; pushing forward and blows do the work.
+2. (needed) When the giant squeezes a fighter against the left end, he changes depth in one frame (687 to 688), up to 112 px, and with two players he can land on top of his friend. Make it a roll or a side step of 10 to 12 ticks.
+3. When the big red wheel reaches both on the same tick, only player 1 is hit (502 to 521). Hit both.
+4. After the eighth skid mark, `pop_front` moves the list and `skid_now` points to the mark of the other player (698 to 701). Take one from both indexes when a mark leaves.
+5. When the giant falls close to the left end, they walk through it to the place where they cheer (174 and 181 to 183). Let them go around, on the near side.
+6. A hit-stop can skip one creak of the warning (533). Small.
+
+**`boitata`** with his drawings (#135), a beautiful fight. You named these yourself in `NOTES.md`:
+1. (needed) After the lunge the body leaps the last 180 px when `idle` begins. Spread the way back over the whole `recover`, or start `idle` from where the drawing ended and let him slither home.
+2. (needed) For about 20 ticks the drawn teeth are up to 200 px in front of the red floor. Slow the drawing from 38 to 50 so that the teeth and the danger travel together. The rules stay.
+3. In the entrance, the sweep, the ring and the eight he becomes the chain, with a round white eye and flat blue. Give the chain the head of the drawings (the first frames of `slither` have it from the side), or at least the same narrow angry eye, the scales and the orange belly.
+4. The chain is born as a pile of capsules under the burst. Let the first joints appear one by one along the path.

@@ -24,12 +24,11 @@ The first set is finished, all of it, and so are the first and the second round 
 **2. Small repairs, third round:** [repairs_3](repairs_3.md). What we found while reading and watching what you sent on December 24 and 25. The new ones are at the end of the page. The first two rounds ([repairs](repairs.md)) are done, and `carnival_float` is joined.
 **The most important ones:** `iara` (the punch that misses her face), `fish_market` (the tuna that may not come), `weather_fortaleza_moon` (two moons) and the edges of the fog in `weather_santos_fog`.
 
-**3. The last boss without his drawing: `boitata`.** [boss_art_boitata](boss_art_boitata.md). Every other piece that has shared drawings already wears them, and looks much better for it. He is the hardest one: a long body of fire.
-Read "The shared drawings" in [AGENTS.md](../AGENTS.md) first. The things drawn for the harbour, the beach, the south and the party are free for any new piece: see the names in `art/props/*/list.json`.
+**3. The drawings:** every boss wears his own now, `boitata` too. Read "The shared drawings" in [AGENTS.md](../AGENTS.md) first. The things drawn for the harbour, the beach, the south and the party are free for any new piece: see the names in `art/props/*/list.json`.
 
 **Still to do in the drawings:** `art_drifter` has 8 of its 36 moves done. If the other 28 need nothing, say so in a pull request; if they do, they are yours.
 
-**4. The second set: 18 pieces, 15 of them merged.** Still to do: `loira`, `cheese_wheels` and `sack_race`. They follow [AGENTS.md](../AGENTS.md), like the others. One row is one round of three.
+**4. The second set: 18 pieces, 16 of them merged.** `loira` and `sack_race` arrived today and are being read. They follow [AGENTS.md](../AGENTS.md), like the others. One row is one round of three.
 
 | boss | bonus stage | party game for two |
 |---|---|---|
