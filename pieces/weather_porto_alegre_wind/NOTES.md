@@ -36,3 +36,11 @@ What the films changed:
 - The leaves torn off in a gust are many small flakes; at full size they can read as confetti for a moment.
 - The sounds were made by numbers and were not listened to; nothing was played by hand.
 - Next: let a gust lift the lying paper over the railing into the river, and give the birds a moment where one gives up and is blown away backwards.
+
+## Third round of repairs (cards/repairs_3.md)
+
+1. The long clouds pass behind the chimney along its real outline, without a gap, and have round backs, a body and a shaded belly. Two of them were cut by the roof of the factory: they now pass above it.
+2. The light version shows all travellers, so a new one is never missing while an old one is out of the screen.
+
+Weak point: near the big palm the clouds still stop at a straight height instead of passing behind the leaves.
+`check` GREEN, film looked at (one picture every 2 seconds). Not played by hand, sounds not listened to.
