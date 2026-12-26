@@ -84,3 +84,12 @@ The castle stays by code, as the card asks, so that it can grow and slide.
 
 A smoother wave with a real curl that varies along its length, a footprint trail in the wet sand, and a little foam
 that stays on the towers after a wave.
+
+## Third round of repairs (cards/repairs_3.md)
+
+1. The wave is drawn anew: one smooth, round back lit in soft bands, thin streaks of foam behind, and foam that curls over the crest. The comb of triangles is gone. *Proof:* stills of the three sizes, and the film.
+2. The points of a wave are paid at `s.t >= w.score_at`, once. The bell, the cheer, the crab, the rumble and the balls are asked the same way (`_due`). *Proof:* 10 games with a freeze forced over each of those ticks: 70 of 70 waves paid, 50 of 50 balls, 10 of 10 cheers.
+3. Both on the ball on the same tick: they take turns (*proof:* 10 times, 5 and 5). Everybody who holds the wave steps back and wears the seaweed.
+
+Weak point: the wave has only a dark line on its far edge, none along the sand. At the great wave the two fighters still stand very close together.
+`check` GREEN, film looked at. Not played by hand, sounds not listened to.
