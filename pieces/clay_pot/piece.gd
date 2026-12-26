@@ -64,6 +64,8 @@ func start() -> void:
 	s.wait = 1
 	s.last_px = 480.0
 	s.gold_done = false
+	s.party = false
+	s.lead = rand_int(0, 1)   # who comes first when both reach the same thing on the same tick; then it is the other one's turn
 	s.dark = {"st": "light", "t": 0, "k": 0.0, "from": 0.0, "next": 999999}
 	s.heroes[0].x = 200.0
 	s.heroes[0].y = 430.0
@@ -91,7 +93,8 @@ func tick(inputs: Array) -> void:
 			var away := 1.6 if a.x <= b.x else -1.6
 			a.x = clampf(a.x - away, Kit.X_EDGE, Kit.W - Kit.X_EDGE)
 			b.x = clampf(b.x + away, Kit.X_EDGE, Kit.W - Kit.X_EDGE)
-	if s.t == PLAY:
+	if s.t >= PLAY and not s.party:   # never "==": the freeze of a blow can skip a tick
+		s.party = true
 		play("bell")
 		play("cheer")
 		for h in s.heroes:
@@ -168,7 +171,7 @@ func _new_pot(gold: bool) -> void:
 	var hp: int = 3 if gold else 2
 	s.pot = {"st": "down", "t": 0, "gold": gold, "px": px, "lane": lane, "len": length, "drop": 0.0, "a": 0.0, "w": 0.0,
 		"amp": 0.66 if gold else float(STEP_AMP[step]), "side": 1 if rand_int(0, 1) == 0 else -1, "hp": hp, "hp0": hp, "hit": 0,
-		"wob": 0.0, "wobv": 0.0, "seed": rand_int(0, 9999), "top": false, "by": 0}
+		"wob": 0.0, "wobv": 0.0, "seed": rand_int(0, 9999), "top": false, "by": 0, "safe": [0, 0]}
 	var ly := _line_y(px)
 	var ties: Array = GOLD_TIES if gold else [0.0]
 	for tie: float in ties:
@@ -224,6 +227,8 @@ func _pot() -> void:
 		return
 	p.t += 1
 	p.hit = maxi(p.hit - 1, 0)
+	for i in 2:
+		p.safe[i] = maxi(p.safe[i] - 1, 0)
 	p.wobv += -0.16 * p.wob - 0.1 * p.wobv
 	p.wob += p.wobv
 	var length: float = p.len
@@ -307,19 +312,27 @@ func _ropes() -> void:
 
 func _hits() -> void:
 	var p: Dictionary = s.pot
-	for i in s.players:
+	var body := _body()
+	var kinds := []        # both blows are seen first, and only then they land
+	for h in s.heroes:
+		kinds.append(Hero.touches(h, p, body.x, p.lane, HALF, body.z0, body.z1))
+	var first: int = s.lead if s.players > 1 else 0
+	if s.players > 1 and kinds[0] != "" and kinds[1] != "":
+		s.lead = 1 - first
+	for n in s.players:
+		var i: int = (first + n) % int(s.players)
 		var h: Dictionary = s.heroes[i]
-		var body := _body()
-		var kind := Hero.touches(h, p, body.x, p.lane, HALF, body.z0, body.z1)
-		if kind != "":
-			_hit(h, kind, body)
+		if kinds[i] != "":
+			p.safe[i] = 30
+			_hit(h, kinds[i], body)
 			if s.pot.st != "swing":
 				return
 			continue
 		# walking blind into a swinging pot: it knocks you on the head
 		var w: float = p.w
 		var speed: float = w * float(p.len)
-		if absf(h.y - float(p.lane)) < 24.0 and absf(float(body.x) - h.x) < 22.0 and body.z0 < h.z + 182.0 and body.z1 > h.z + 112.0 and absf(speed) > 1.2:
+		if absf(h.y - float(p.lane)) < 24.0 and absf(float(body.x) - h.x) < 22.0 and body.z0 < h.z + 182.0 and body.z1 > h.z + 112.0 and absf(speed) > 1.2 \
+				and p.safe[i] == 0 and (h.x - float(body.x)) * speed >= 0.0:      # only when it comes at him, and never from his own blow
 			if Hero.hurt(h, 0, h.x - signf(speed) * 10.0, false) == "hit":
 				p.w = -w * 0.6
 				p.wobv += signf(speed) * 0.12
@@ -430,19 +443,22 @@ func _sweets() -> void:
 				if wt == 2:
 					_bit(sw.x, sw.y, 2, 0, 0.6, "dust", 0, 9, 18)
 		if sw.land == 0:
-			for i in s.players:
-				var h: Dictionary = s.heroes[i]
-				if h.st == "down" or h.st == "hurt":
-					continue
-				if absf(sw.x - h.x) < 46.0 and absf(sw.y - h.y) < 30.0 and sw.z > h.z + 20.0 and sw.z < h.z + 205.0:
-					var points: int = 100 if sw.gold else 50
-					s.score[h.slot] += points
-					sw.t = 9999
-					play("tink")
-					s.pops.append({"x": sw.x, "y": sw.y - sw.z - 10.0, "t": 0, "points": points, "shout": "", "size": 0.0})
-					for k in 4:
-						_bit(sw.x, sw.y, sw.z, rand_float(-2, 2), rand_float(1, 3), "spark", sw.kind, 6, 16)
-					break
+			var near := []
+			for h in s.heroes:
+				if h.st != "down" and h.st != "hurt" and absf(sw.x - h.x) < 46.0 and absf(sw.y - h.y) < 30.0 and sw.z > h.z + 20.0 and sw.z < h.z + 205.0:
+					near.append(h)
+			if not near.is_empty():
+				var h: Dictionary = near[0]
+				if near.size() > 1:       # both under it: they take turns
+					h = near[s.lead]
+					s.lead = 1 - int(s.lead)
+				var points: int = 100 if sw.gold else 50
+				s.score[h.slot] += points
+				sw.t = 9999
+				play("tink")
+				s.pops.append({"x": sw.x, "y": sw.y - sw.z - 10.0, "t": 0, "points": points, "shout": "", "size": 0.0})
+				for k in 4:
+					_bit(sw.x, sw.y, sw.z, rand_float(-2, 2), rand_float(1, 3), "spark", sw.kind, 6, 16)
 	s.sweets = s.sweets.filter(func(sw): return sw.t < 220)
 
 func _shards() -> void:
