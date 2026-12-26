@@ -94,3 +94,14 @@ a softer flash, and a dust cloud that hides the change from fur to grass.
 - **defeat**: the belly yawns, he scratches it, sits, lies down, the fur turns to grass and a young araucaria grows on the hill, 290 ticks
 
 Also wanted from the artist: an araucaria held in two hands (with roots), the same tree lying on the street, and the hill.
+
+## Third round of repairs (cards/repairs_3.md)
+
+1. If the choking blow also takes the last of a third, the choking ends first and then he roars. *Proof:* pull, choke, phase (before: pull, phase).
+2. A flying kick chokes him only from the side of the mouth. *Proof:* from behind it takes 13 and he does not choke (before: 26 and he choked).
+3. During a freeze the other player's punch still finds the cone. Read, not measured.
+4. He coughs up a cone only if he swallowed one. *Proof:* 2 cones before and after a kick (before: 3); never more than 2 in 20 bot fights.
+5. When he turns he never gets thinner than half (the note of `cuca`).
+
+The bot wins 14 and 16 of 24 (before 14 and 17). Weak point: after a kick he coughs with nothing coming out; a puff of breath would be good.
+`check` GREEN, film looked at (one picture every 3 seconds). Not played by hand, sounds not listened to.
