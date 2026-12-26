@@ -25,3 +25,12 @@ What the films changed:
 - The shelter over the musicians is only "no rain there"; I did not draw an awning, to keep the painted bunting free.
 - The sounds were made by numbers and were not listened to; nothing was played by hand.
 - Next: puddles that keep the rainbow in them, and a gust that bends the threads for a moment.
+
+## Third round of repairs (cards/repairs_3.md)
+
+1. The cloud passes behind the tram, the wires and the posts: the list of open sky is now twice as fine (2 px). It is half as large, made of round lumps, with a lit edge, a white body, a lilac shade and a blue belly.
+2. The drops in front of the fighters end on the near edge of the floor (y 474 to 485), not below it.
+3. `_sky()` was never called: it is gone.
+
+Frame time 2.75 ms while other films were running. Weak point: the cloud also stays behind parts of the small painted clouds, because their pink edges do not count as sky.
+`check` GREEN, film looked at (one picture every 2 seconds). Not played by hand, sounds not listened to.
