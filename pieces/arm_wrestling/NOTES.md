@@ -71,3 +71,24 @@ workers that leans with the arm.
 ## Repairs (nice to have)
 
 - Equal and both resting, player 1 always won (`piece.gd` 187): with equal breath the first nudge of the tired lean now goes to a side drawn with `rand_int`; unequal breath decides as before. Proof, 20 matches of two idle players: rounds won 60 and 0 before (3-0 in all 20), 39 and 21 now (3-0: 7, 2-1: 6, 1-2: 6, 0-3: 1); over 200 matches 312 and 288.
+
+## Three and four
+
+**Three: three rounds, each time another pair**, everybody wrestles twice. **Four: a small tournament**, two first rounds and then the two
+winners. The marks stay 500, 500 and 800, and 300 for who came back from the edge.
+
+**Whoever waits has something to do.** He stands behind the barrel. Left and right choose a side, any other button is a **shout**, at most
+one every three quarters of a second, and a shout gives that wrestler a small breath. Who stood on the winning side gets 100. So with four
+the two who are out after their round still play in the last one.
+
+- **The end.** The winner flexes, the loser sits in the hoop. With three the best one may not be in the last round; then he walks to the
+  middle, where the barrel was, and both others sit. As with two, a last prize never passes who has won two rounds.
+- **Chalk marks** on the barrel: one for each round, in the colour of its winner.
+- **Shorter rounds** for three and four: the arms tire after 3.9 s in place of 5. The whole takes 29 to 30 s.
+- **Fair.** Places turn with each game. **Wins by place**, games of the bot: three 6, 13, 5 in `check` and 28, 23, 29 in 80 others;
+  four 1, 9, 8, 6 in `check` and 29, 16, 16, 19 in 80 others (104 games together: 30, 25, 24, 25).
+- **One and two did not change.** Twelve games each with one and with two, compared tick by tick with the old piece: identical.
+
+Weak points: with four, who loses the first round only shouts from then on, up to 20 s: that is the tournament of the card. In the middle
+round of three nobody can win more than 500, so the last round weighs more. The bots shout without thinking. Watched on film, not played by
+hand.
