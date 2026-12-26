@@ -2,7 +2,7 @@ extends "res://kit/piece.gd"
 ## BEACH PENALTY. Sand on the street, two slippers for a goal, one ball. One kicks, the other keeps, then they change.
 ##
 ## 0.0 s   The kicker stands behind the ball. He holds a direction and a button: the longer, the harder. A ring round the
-##         ball grows from white to red, he crouches and shakes. After 1.3 s he goes anyway.
+##         ball grows from white to red, he crouches and shakes. After 1.2 s he goes anyway.
 ## 1.0 s   Five running steps. Only in the last 13 ticks the body tells the truth: shoulders and far arm tip to the side of the shot.
 ## 1.4 s   Planted foot, sand jumps, the ball is squeezed for 4 ticks and goes. A direction held now bends it in the air.
 ## 1.9 s   The keeper: pad to shuffle, button to dive to that side (no side: a jump). Three ticks of crouch, long body in the
@@ -15,10 +15,10 @@ extends "res://kit/piece.gd"
 const Figure := preload("res://pieces/beach_penalty/figure.gd")
 
 const KICKS := 8
-const AUTO := 78
+const AUTO := 74          # was 78: with RESULT, keeps the slowest match under 30 s
 const RUN := 25
 const TELL := 13          # ticks before the kick in which the body speaks
-const RESULT := 48
+const RESULT := 36        # was 48
 const SWAP := 24
 const ENDING := 165
 const MID := 480.0
