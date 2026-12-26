@@ -37,3 +37,10 @@ Play it by hand with two people; draw the fighters bigger; listen to the sounds.
 The hammocks and posts are large shapes drawn by code in front of the backdrop. Drawings that would lift it:
 `hammock` (striped Bahia hammock with fringe, about 170 x 60 px, one empty and one sagging with a body), `hammock_post`
 (wooden post with an iron ring, about 24 x 380 px), `pillow` (about 40 x 26 px).
+
+## Third round of repairs (cards/repairs_3.md)
+
+Whoever wins in the middle of a turn, or of the unwrapping, rolls back upright in 8 ticks. *Proof:* bell at ticks 6, 18 and 30 of a turn: upright on the 8th tick after it each time.
+
+Weak point: from an almost full turn, 8 ticks are fast; it reads as a snap.
+`check` GREEN, film looked at (one picture every 3 seconds). Not played by hand, sounds not listened to.
