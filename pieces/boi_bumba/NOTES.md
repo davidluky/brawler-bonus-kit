@@ -100,3 +100,12 @@ the heroes (or the heroes pushed back by the stretching cloth), and a crowd on t
 
 There is no drawing of this boss in `art/bosses/`; everything is made by code. Only the drums of the drummers come from
 `art/props/party` (`drum`, `drum_struck`).
+
+## Third round of repairs (cards/repairs_3.md)
+
+1. After he turns round, a blow on the old front does not open the tangle. *Proof:* 0 of 12 (before 12 of 12).
+2. With less than 150 px to run he does not charge; he spins if the hero is near, or else flashes the mirror. *Proof:* placed at x 800 facing right, 0 charges in 60 choices (before 19).
+3. In the spin he never gets thinner than half (the note of `cuca`).
+
+The bot wins 17 and 14 of 24, as before: the bot never met these two cases by itself. Weak point: the spin now looks a little flatter, because the side changes sooner.
+`check` GREEN, film looked at (one picture every 3 seconds). Not played by hand, sounds not listened to.
