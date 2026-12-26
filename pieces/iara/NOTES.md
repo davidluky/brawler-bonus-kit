@@ -28,6 +28,14 @@ tail, which also hides the cut of `dive` and `rise`. The lip fades as she is thr
 tint `Color(3, 3, 3)`. Still by code: pool, lip and foam, song rings and the golden beat on her chest, whirlpool,
 drops, the stars over her head while stranded (placed from her face in the frames), the defeat foam and the shell.
 
+## Third round of repairs (cards/repairs_3.md)
+
+- The punch that misses her face: fixed in the picture only. The lying drawings reach from 205 px behind her point to 36
+  in front of it, and the box is 46 to each side. `_onto_box` brings the picture 110 px forward while she falls (ticks 14
+  to 35), so her face is 38 px behind the middle of the box when she lies and 17 in front of it when she sits up. The stars and
+  the burst of a hit follow. No rule, box or number of the fight changed. Film: seconds 5 to 7.5.
+- Paper thin when turning (the item of `cuca`): not here. She has no turning state and her width is never scaled.
+
 ## Weak points, honestly
 
 - Not played by hand, only by the bot in the films and the check.
@@ -37,6 +45,7 @@ drops, the stars over her head while stranded (placed from her face in the frame
 - In the leap of `rise` and the lunges of `wave` and `tail` her tail leaves the water and lies on the sand beyond the pool.
   It reads as a leap or a slap, but the pool is smaller than her drawing.
 - The drawn tail of the slap reaches about 280 px, a little past the red area (250 wide, centred 90 px in front).
+- Lying, her tail now covers the feet of a hero who stands right in front of her.
 - The drawn wave is about 150 px wide, wider than its danger (84).
 - The hit flash is a pale wash on these drawings, not pure white.
 - The bot often breaks the song before the rings start, so the golden beat is seldom seen for long in the films.
