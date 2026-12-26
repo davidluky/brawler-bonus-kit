@@ -77,3 +77,15 @@ scores 0. Several films were made over three sessions; the last one (two bots) w
 
 Wider lanes or a small offset in depth while side by side, a bigger eye on the pelican, a better drawing of the fallen docker,
 and listening to the sounds.
+
+## Third round of repairs (cards/repairs_3.md)
+
+1. A hop always lands between x 60 and 900. *Proof:* 40 games, x from 60 to 900.
+2. The loser falls towards the side with room for him and the pelican. *Proof:* the pelican was in the picture in 37 of 37 endings, and in both cases of a loser who never left the line.
+3. An elbow asks for a new press; one that hits nothing makes the landing sway for 18 ticks. *Proof:* KICK held from before the hop gives no elbow.
+4. Six presses of JUMP stop the rolling. The bot does it too. *Proof:* 22 rolls in 40 games, middle 111 ticks, longest 134 (about 2 seconds).
+5. Whoever arrives first hops with his arms up and throws beans at the other.
+6. Both landings are looked at first, then the pelican wakes: a clean leap gets its point even if the other wakes the bird on that tick. *Proof:* the same scene with the seats exchanged, 1 point each time.
+
+Weak point: nothing on the screen tells a player that JUMP stops the rolling.
+`check` GREEN, film looked at (one picture per second). Not played by hand, sounds not listened to.
