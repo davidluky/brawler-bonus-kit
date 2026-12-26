@@ -74,3 +74,24 @@ A little help for new players (a short pull of the fighter toward the ring), and
   by how far the ball is from the net compared with how far it lands, so a deeper landing only makes it climb higher. Later
   it does land, when the other player needs the time. In 100 bot matches the case never comes up (25 touches closer than
   40 px, the highest of them 318 px, before and after), so the bot's play and film are unchanged.
+
+## Three and four
+
+**Three: the winner stays.** Whoever drops the ball leaps out, the third one leaps in and serves. The one who waits sits on the sand behind
+the net, follows the ball with his eyes and counts his points on his fingers; any button makes him jump up and shout. With somebody
+waiting the rallies speed up sooner (each touch 10 % faster, with two 3.5 %), so in 60 games nobody waited longer than 9.8 s
+(median of the longest wait of a game: 7.9 s), with 3 to 6 changes.
+
+**Four: two against two.** One partner near the net, one at the back. The ball goes to the partner who did not play last, so
+everybody plays: the ring where it falls has his colour and a big arrow stands over his head. His partner may help. Both get the
+points. The rings under the feet say who belongs together: yellow and white. One row of coconuts for each side, with two ribbons.
+
+- **The end.** The best ones juggle (two winners: both), the others are planted head down, each in a place of his own.
+- **Wins by place**, games of the bot, a tie counts for all. In `check` (24 games): three 10, 10, 7; four 17, 14, 9, 12 (partners win
+  together). In other games: three, 320 games, 120, 130, 117; four, 80 games, 47, 50, 41, 38.
+- **One and two did not change.** `check` before and after: 29.3 s, bot 300, standing still 0. Twelve games each with one and with two,
+  bots and random buttons, compared tick by tick with the old piece (places, chance, points, sounds): identical.
+
+Weak points: with three, whoever starts on the sand wins less often (82 of 320, the other two about 115 and 157 with ties): he has one turn less. Who
+that is changes with each game. With four, a partner at the net can stand in front of the other for a moment. The bots were watched
+on film; nobody has played it by hand.
