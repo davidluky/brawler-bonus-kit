@@ -72,3 +72,54 @@ kinds of shell.
 
 - A dead heat went to player 1 (`piece.gd` 90, 155): `s.first` is 2 when both cross the line on the same tick, or when the time runs out with both at the same distance; then both get the 200 of the winner, both crabs dance, each in its own lane, and nobody is carried off (`_won`, `_ending`). Proof, one forced dead heat (both 3 px before the ribbon at the same speed): before `first` 0, scores 417 and 317, one crab dancing; now `first` 2, 417 and 417, two dancing. The same at the time limit with both level: before `first` 0, now 2.
 - The ring was gold from 10 to 16 ticks, but full speed is 9 to 12 (`piece.gd` 677 with 175, 186): the ring is now gold exactly on the frames where a tap gives full speed (`_gold`: a tap on the next tick comes after since + 1 ticks). Proof, by gap between taps: full speed 9 to 12; gold on the frame before the tap, before 11 to 17, now 9 to 12.
+
+## Second pass
+
+A player would say: **"I cannot see which crab is mine, or which claw to tap."**
+
+| line | before | after |
+|---|---|---|
+| 1 clear | 0 (0-2 s, one creature with many legs) | 1 (0-2 s) |
+| 2 announced | 1 (2.2 s, white rings over each other) | 1 (2.5 s, 8 s) |
+| 4 weight | 1 (4.0 s) | 1 (4.2 s) |
+| 10 real things | 1 (3 s, silhouettes merge) | 2 (1 s) |
+| 11 the end | 1 (19.5-21 s) | 2 (19-21 s) |
+| **total** | **4** | **7** |
+
+Three changes:
+
+1. **Two lanes that are really two.** They lie 90 px apart instead of 52, and are staggered like a running track, so the far crab stands further to the right and both riders can be seen. Each lane gets its own shell.
+2. **The ring has the colour of its rider** and turns gold on the right moment; it is smaller, so it no longer covers the claw.
+3. **A finish.** The game stops for a moment, the ribbon tears into two halves that whip away, and the crab of the winner throws its rider up in a somersault and catches him, again and again. Trips and waves got a short stop too, and the wave climbs slowly at first.
+
+The marks were given by a fresh agent (Claude) that had not worked on the piece. It got the old and the new film under neutral letters, without being told which was which. It saw pictures only: nobody has listened to the sound or played with a keyboard.
+
+In 60 games of two automatic players the far lane now wins 21, the near lane 36, with 3 dead heats. It was 6 to 54.
+
+Tried and thrown away: the stagger without shells for both lanes (the far lane won 51 of 60), and letting both crabs flee into the high lane (the near lane won 59 of 60).
+
+Still weak: when the crabs run level, the claw and ring of one still cross the rider of the other (10 s, 18.5 s). The rings do not say which button to press. The near lane is still a little better.
+
+## Three and four
+
+**Three: three smaller crabs, three lanes**, a green one is new. The lanes are staggered more than with two, so the three can be told apart.
+The wave reaches only the lowest lane, and there is one shell for each. **Four: two crabs with two riders each.** One has the left claw, the
+other the right one, and for each of them any button is his claw. The one behind holds on to the friend in front. To change lane it is
+enough that one of them pushes; if they push against each other nothing happens.
+
+- **Whose hand was it?** A tap at the wrong moment ties the legs, as with two, and now the guilty one gets a red arrow over his head,
+  throws up his arm and squints. The ring round a claw has the colour of its rider.
+- **The end.** Three: the best crab throws its rider up and catches him, the two others walk off one behind the other with theirs held by the
+  seat of the shorts. Four: both riders of the winners fly in turn, and the losers hang one in each claw. 200 points for the first, 100 for
+  the second, 50 for the third; partners share.
+- **Fair.** Lanes and pairs turn with each game. **Wins by place**, games of the bot: three 9, 13, 5 in `check` and 30, 30, 26 in 80
+  others; four 12, 12, 12, 12 in `check` and 39, 43, 44, 40 in 80 others.
+- **Length.** About 21.5 s for both.
+- **One and two did not change.** Twelve games each with one and with two, compared tick by tick with the piece of the second pass:
+  identical.
+
+This branch stands on `piece/crab_race-second-pass` (the lanes and the finish). If that one is merged first, only the part for three and four
+is left here.
+
+Weak points: with four the race is a crowd when both crabs are side by side; the rider in the back of the far crab is then half hidden.
+With three the last stretch pulls everybody together, so the leader is never safe. Watched on film, not played by hand.

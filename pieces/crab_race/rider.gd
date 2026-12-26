@@ -1,8 +1,8 @@
 extends "res://kit/piece.gd"
 ## The rider: the size and colours of the stand-in fighter, barefoot, with a face, and legs that can straddle a shell.
 ## A pose is a dictionary of points, x forward and y up, feet at 0.
-const SKIN := [Color("b87446"), Color("e0a478")]
-const HAIR := [Color("2a1a22"), Color("6b2f1c")]
+const SKIN := [Color("b87446"), Color("e0a478"), Color("8a5230"), Color("f0c39a")]
+const HAIR := [Color("2a1a22"), Color("6b2f1c"), Color("1c1420"), Color("a8622a")]
 
 
 static func seat(breath := 0.0) -> Dictionary:
@@ -19,13 +19,13 @@ static func _v(p: Vector2) -> Vector2:
 	return Vector2(p.x, -p.y)
 
 ## look: slot, face, eye (where the eyes look), clock, drag (how far the loose ends trail), sand 0..1, flash
-static func paint(c: CanvasItem, at: Vector2, dir: float, p: Dictionary, look: Dictionary, turn := 0.0, squash := Vector2.ONE) -> void:
+static func paint(c: CanvasItem, at: Vector2, dir: float, p: Dictionary, look: Dictionary, turn := 0.0, squash := Vector2.ONE, z := Transform2D.IDENTITY) -> void:
 	var slot: int = look.slot
 	var cloth: Color = Hero.CLOTH[slot]
 	var trim: Color = Hero.TRIM[slot]
 	var skin: Color = SKIN[slot]
 	var far := skin.darkened(0.24)
-	c.draw_set_transform(at, turn * dir, Vector2(dir * squash.x, squash.y))
+	c.draw_set_transform_matrix(z * Transform2D(turn * dir, Vector2(dir * squash.x, squash.y), 0.0, at))
 	var hip := _v(p.hip)
 	var chest := _v(p.chest)
 	var head := _v(p.head)
@@ -84,7 +84,7 @@ static func paint(c: CanvasItem, at: Vector2, dir: float, p: Dictionary, look: D
 	Kit.limb(c, sa, ea, 10, 8, skin)
 	Kit.limb(c, ea, ha, 8, 7, skin)
 	Kit.disc(c, ha, 9, skin)
-	c.draw_set_transform(Vector2.ZERO)
+	c.draw_set_transform_matrix(z)
 
 static func _face(c: CanvasItem, head: Vector2, look: Dictionary, skin: Color) -> void:
 	var face: String = look.get("face", "calm")
