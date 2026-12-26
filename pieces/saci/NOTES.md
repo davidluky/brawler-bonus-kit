@@ -46,3 +46,10 @@ the same average length as before the drawing, which shows no rule moved.
 ## Poses
 
 All drawn now, in `art/bosses/saci`. The list in `poses()` is kept from the first version, as the check asks for one.
+
+## Third round of repairs (cards/repairs_3.md)
+
+When he spins into the wind, the drawing never gets thinner than half and changes side in the middle (the note "paper thin" of `cuca`).
+
+Only the picture changed: the bot wins 15 and 14 of 24, as before. Weak point: he still turns round in one tick when he is not spinning, as before.
+`check` GREEN, film looked at (one picture every 3 seconds). Not played by hand, sounds not listened to.
