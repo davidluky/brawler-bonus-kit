@@ -767,6 +767,14 @@ func _heat(b: Dictionary, i: int) -> float:
 		return 1.0 + 1.1 * Kit.swell(Kit.span(b.t, i * 1.1, i * 1.1 + 20))
 	return 1.0
 
+## How much of its fire the body behind the neck shows: all of it only while the body itself hurts: in the sweep.
+func _harm(b: Dictionary) -> float:
+	if b.st != "sweep":
+		return 0.6
+	var m: Dictionary = table().sweep
+	var end: float = m.warn + m.live
+	return lerpf(0.6, 1.0, Kit.span(b.t, 0, 20) * (1.0 - Kit.span(b.t, end, end + 20)))
+
 func _light(c: CanvasItem, body: Array) -> void:
 	var b: Dictionary = s.boss
 	for i in range(0, JOINTS, 2):
@@ -795,7 +803,8 @@ func _body(c: CanvasItem, b: Dictionary, body: Array, from: float, to: float) ->
 		var j: Vector3 = body[i]
 		if j.y >= from and j.y < to and j.x > -70.0 and j.x < 1030.0 and j.y - j.z < 600.0 and _heat(b, i) > 0.0:
 			seen.append(i)
-	# fire behind the skin: it licks toward the tail and up
+	# fire behind the skin: it licks toward the tail and up; low behind the neck while the body cannot hurt
+	var harm := _harm(b)
 	for i: int in seen:
 		var r := _radius(i)
 		var p := _at(body[i], r)
@@ -806,7 +815,7 @@ func _body(c: CanvasItem, b: Dictionary, body: Array, from: float, to: float) ->
 		var flick := 0.75 + 0.5 * Kit.noise(i * 31 + int(s.t / 4) * 7)
 		var wag := sin(s.t * 0.31 + i * 1.7)
 		var dir := (back.normalized() * 0.85 + Vector2(0, -1.0)).normalized()
-		var long := (r * 1.5 + 16.0) * flick * heat
+		var long := (r * 1.5 + 16.0) * flick * heat * (1.0 if i < 6 else harm)
 		_lick(c, p + Vector2(0, -r * 0.3), dir, long * 1.45, r * 0.8, wag * 6.0, FLAME[0])
 		_lick(c, p + Vector2(0, -r * 0.3), dir, long * 1.12, r * 0.68, wag * 5.0, FLAME[1])
 		if i % 2 == 0:
