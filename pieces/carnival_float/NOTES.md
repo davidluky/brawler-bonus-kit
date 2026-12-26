@@ -108,3 +108,7 @@ something on the bare deck at the end (streamers, a broken crown).
 - The macaw holds on (`piece.gd` 293 and 294): before 18 s a blow that would take her last life now shows it: she shakes her head, digs her claws into the deck, a gold ring shines in place of the white flash, a clack is heard, and the blow is worth no points. Proof, 30 seeds with the bots, script outside the repository: she holds on about 7 times a match with one player and 10 with two (225 and 307 in all); before, those blows looked and scored like any other. Film of a fast pair: the score stops while the ring shows.
 - The macaw that got away (`piece.gd` 338 to 341): when the samba ends first, both make a small shrug (`_shrug`) for 46 ticks, then cheer; a won ending is as before. Proof: the usual film, and one where for that film only the bot left the macaw alone.
 - Joined again with main (#69 and #81): the shared drawing of the macaw, `tried` and `cling` all stay; while it holds on, the gold ring and the splinters are drawn on top of the drawing and the white flash waits. The pale paper patches now sit on the belly and the wings only, so the face of the drawing stays clean (looked at in a two-player film, 12 frames of the fight after many blows).
+
+## Small repair
+
+- The shrug when the macaw gets away: both elbows bent the wrong way, so an arm crossed the face. They now bend as in the kit's own fighter and in `coconuts` (`_shrug`, the last number of the two arm joints, 1 to -1). Only the drawing changed. Proof: the same ticks of the shrug side by side, before and after.
