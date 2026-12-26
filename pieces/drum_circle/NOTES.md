@@ -78,3 +78,28 @@ the phrase with two real players.
 ## Repairs (nice to have)
 
 - Player 1 always played 2, 4, 6 beats and player 2 always 3, 5, 7 (`piece.gd` 65, 66): the phrase lengths stay, but who opens is now drawn by lot in `start()` (`s.first`, read in `_plays`), as AGENTS.md asks for an unfair starting place. In one match the work cannot be the same with turns that alternate and a phrase that grows: whoever answers always copies the longer phrase. Proof, 30 matches of two bots: beats copied by each, 450 and 570 before (15 and 19 in every match), 506 and 514 now (15/19 in 16 matches, 19/15 in 14); wins 19 and 11 before, 14 and 16 now.
+
+## Second pass
+
+A player would say: **"I do not know when to hit, nor what."**
+
+| line | before | after |
+|---|---|---|
+| 1 clear | 0 (0-2 s) | 1 (0.3-1.5 s) |
+| 2 announced | 1 (1.2 s, lost against faces and awnings) | 2 (0.5 s, 10 s) |
+| 4 weight | 1 (0.9 s, 21.0 s) | 2 (0.9 s, 21.0 s) |
+| 10 real things | 1 (12 s) | 1 (1 s) |
+| 11 the end | 2 (22-24 s) | 2 (22-24 s) |
+| **total** | **5** | **8** |
+
+Three changes:
+
+1. **A board over whoever plays**, one peg for each beat: a hand, a foot, or an arrow up for the jump. The tambourine hops from peg to peg and a ring closes on the one that is due. In the first three turns the pegs show what to play; from the fourth on they hang face down and turn round when struck, so it is still a game of memory. A star means: anything goes.
+2. **The drums move.** They are pressed down, tip away, spring up off the ground, and dust jumps.
+3. **People instead of a wall.** At most nine in small groups (it was fourteen in one row), children too. They wave, dance or stand, and the market can be seen between them.
+
+**Note:** the first change bends a sentence of the old storyboard, "it says when, never what". The first three turns now do say what. If you want pure memory from the start, change `s.turn < 3` in `_board` to `false`.
+
+The marks were given by a fresh agent (Claude) that had not worked on the piece. It got the old and the new film under neutral letters, without being told which was which. It saw pictures only: nobody has listened to the sound or played with a keyboard. After these marks the children were made a little taller.
+
+Still weak: the public are still simple tube figures. In the last turn two long boards fill the upper part of the picture and cover the hands of a jumping drummer (21 s).
