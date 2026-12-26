@@ -155,7 +155,7 @@ func _move(h: Dictionary, i: int, input: int) -> void:
 				input = Kit.RIGHT if want > h.x else Kit.LEFT
 			elif absf(440.0 - h.y) > 3.0:
 				input = Kit.DOWN if h.y < 440.0 else Kit.UP
-			if s.mt >= 26 and h.st != "kick" and (kick or s.mt >= 48):
+			if input == 0 and s.mt >= 26 and h.st != "kick" and (kick or s.mt >= 48):   # only once the server stands at the ball
 				input = Kit.KICK
 				h.last = 0
 		if input & Kit.PUNCH and not (int(h.last) & Kit.PUNCH) and h.st in ["idle", "walk", "guard"] and s.mode == "rally":
