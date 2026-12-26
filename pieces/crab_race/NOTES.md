@@ -99,3 +99,27 @@ In 60 games of two automatic players the far lane now wins 21, the near lane 36,
 Tried and thrown away: the stagger without shells for both lanes (the far lane won 51 of 60), and letting both crabs flee into the high lane (the near lane won 59 of 60).
 
 Still weak: when the crabs run level, the claw and ring of one still cross the rider of the other (10 s, 18.5 s). The rings do not say which button to press. The near lane is still a little better.
+
+## Three and four
+
+**Three: three smaller crabs, three lanes**, a green one is new. The lanes are staggered more than with two, so the three can be told apart.
+The wave reaches only the lowest lane, and there is one shell for each. **Four: two crabs with two riders each.** One has the left claw, the
+other the right one, and for each of them any button is his claw. The one behind holds on to the friend in front. To change lane it is
+enough that one of them pushes; if they push against each other nothing happens.
+
+- **Whose hand was it?** A tap at the wrong moment ties the legs, as with two, and now the guilty one gets a red arrow over his head,
+  throws up his arm and squints. The ring round a claw has the colour of its rider.
+- **The end.** Three: the best crab throws its rider up and catches him, the two others walk off one behind the other with theirs held by the
+  seat of the shorts. Four: both riders of the winners fly in turn, and the losers hang one in each claw. 200 points for the first, 100 for
+  the second, 50 for the third; partners share.
+- **Fair.** Lanes and pairs turn with each game. **Wins by place**, games of the bot: three 9, 13, 5 in `check` and 30, 30, 26 in 80
+  others; four 12, 12, 12, 12 in `check` and 39, 43, 44, 40 in 80 others.
+- **Length.** About 21.5 s for both.
+- **One and two did not change.** Twelve games each with one and with two, compared tick by tick with the piece of the second pass:
+  identical.
+
+This branch stands on `piece/crab_race-second-pass` (the lanes and the finish). If that one is merged first, only the part for three and four
+is left here.
+
+Weak points: with four the race is a crowd when both crabs are side by side; the rider in the back of the far crab is then half hidden.
+With three the last stretch pulls everybody together, so the leader is never safe. Watched on film, not played by hand.
