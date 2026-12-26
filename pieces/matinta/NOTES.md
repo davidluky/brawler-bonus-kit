@@ -56,3 +56,14 @@ Play it by hand; separate the bodies better when two heroes stand close to her; 
 ## Shared drawings
 There is no `art/bosses/matinta/` yet, so she is drawn by code. The poses above are the list for her drawing; a
 `coffee_cup` on a saucer with steam (about 22 x 18 px) and an open `shutter` would help the weakness read too.
+
+## Third round of repairs (cards/repairs_3.md)
+
+1. When her mood changes while she drinks, the cup is over and the next one comes. *Proof:* 2 of 2 (before 0 of 2).
+2. Facing left, her nose now points down in the dive, and every other pose that leans is right too.
+3. In the night flight the blow and the bird start from the same place. *Proof:* 26 flights, never more than 12 px apart, one step (before 92).
+4. When both reach the cup together they take turns. *Proof:* 19 to 21 in 40 (before 40 to 0).
+5. The three little houses have a side wall, a cornice that goes round the corner, and a shadow on the pavement.
+
+With more cups the bot won too easily, so her life is now 385 alone and 890 for two (was 372 and 860). Weak point: the houses are still narrow, like doors; windows of the painted street would be better.
+`check` GREEN, film looked at (one picture every 3 seconds). Not played by hand, sounds not listened to.
