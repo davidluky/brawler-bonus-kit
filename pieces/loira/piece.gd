@@ -66,7 +66,7 @@ func info() -> Dictionary:
 	return {"kind": "boss", "title": "The Blonde in the Mirror", "city": "rio", "seconds": 99, "intro": 130, "outro": 252}
 
 func start() -> void:
-	s.boss = {"x": 610.0, "y": 404.0, "half": 34.0, "tall": 190.0, "hp": 315 if s.players == 1 else 700, "z": 0.0}
+	s.boss = {"x": 610.0, "y": 404.0, "half": 34.0, "tall": 190.0, "hp": 315 if s.players == 1 else 790, "z": 0.0}
 	s.mirrors = []
 	for i in 6:
 		var p: Vector2 = SLOTS[0][i]
@@ -78,6 +78,8 @@ func start() -> void:
 	s.rest = 40
 	s.turn = 0
 	s.stop = 0
+	s.broken = false      # the real mirror was hit on this tick: she is thrown out after both blows
+	s.sulk = false        # a third was lost in her weakness: the change of mood waits for its end
 	s.side = 1
 	s.aims = []
 	s.hit_at = -100
@@ -132,6 +134,8 @@ func step(inputs: Array) -> void:
 		elif s.t == 116:
 			play("hmph")
 	elif s.over == "win":
+		for m in s.mirrors:            # a mirror hit by the last blow comes to rest
+			m.wob = maxi(m.wob - 1, 0)
 		s.inside = false
 		var t: int = s.over_t
 		_make_room(t)
@@ -230,7 +234,7 @@ func boss_tick() -> void:
 		"slam":
 			if b.t == 4:
 				play("creak")
-			if b.t == 46:
+			if b.t == 41:
 				play("slam")
 			if b.t == 48 and not s.aims.is_empty():
 				var a: Vector2 = s.aims[0]
@@ -292,7 +296,11 @@ func boss_tick() -> void:
 				b.half = 34.0
 				b.tall = 190.0
 				s.queue = []
-				_rest()
+				if s.sulk:
+					s.sulk = false
+					_new_mood()
+				else:
+					_rest()
 		"phase":
 			var u := Kit.ease_io(Kit.span(b.t, 16, 52))
 			for i in 6:
@@ -400,6 +408,7 @@ func _next() -> void:
 			var at := Vector2(clampf(h.x + s.side * 45.0, 70.0, 890.0), h.y)
 			s.aims = [at]
 			strike("slam", at.x, at.y)
+			s.strikes.back()["side"] = s.side
 			_go("slam")
 		"puddle":
 			for one in s.heroes:
@@ -481,13 +490,29 @@ func _floor_tick() -> void:
 
 func boss_hurt(_kind: String, damage: int, _hero: Dictionary) -> int:
 	var b: Dictionary = s.boss
-	# Both heroes hit the real mirror on the same tick: the crack throws her out for the first in the loop,
-	# so the second blow of that tick is shared at the same double damage instead of being lost.
-	if s.hit_at == s.t and s.hit_at_glass and b.st == "thrown":
-		return damage * 2
 	if b.st in ["phase", "intro"] or b.z > 100.0:
 		return 0
 	s.hit_at = s.t
+	if s.inside:
+		s.broken = true              # she stays in the glass until both heroes were looked at
+		return damage * 2
+	s.hit_at_glass = false
+	s.hit_x = b.x
+	s.hit_y = b.y - (70.0 if b.st in ["thrown", "dazed"] else 130.0)
+	s.stop = 3
+	if b.st in ["thrown", "dazed"]:
+		return damage * 2
+	return damage
+
+func _blows() -> void:
+	super()
+	if s.broken:
+		s.broken = false
+		_throw_out()
+
+## The mirror cracks and she falls out of it.
+func _throw_out() -> void:
+	var b: Dictionary = s.boss
 	if s.inside:
 		var m: Dictionary = s.mirrors[s.real]
 		m.crack = 1
@@ -506,16 +531,14 @@ func boss_hurt(_kind: String, damage: int, _hero: Dictionary) -> int:
 		_go("thrown")
 		s.stop = 5
 		play("crack")
-		return damage * 2
-	s.hit_at_glass = false
-	s.hit_x = b.x
-	s.hit_y = b.y - (70.0 if b.st in ["thrown", "dazed"] else 130.0)
-	s.stop = 3
-	if b.st in ["thrown", "dazed"]:
-		return damage * 2
-	return damage
 
 func phase_changed(_phase: int) -> void:
+	if s.broken or s.boss.st in ["thrown", "dazed"]:
+		s.sulk = true
+		return
+	_new_mood()
+
+func _new_mood() -> void:
 	var b: Dictionary = s.boss
 	s.strikes.clear()
 	if s.inside:
@@ -665,7 +688,7 @@ func _pose(st: String, t: float, clock: int) -> Dictionary:
 			p.mouth = "grin"
 		"slam":
 			var up := Kit.ease_out(Kit.span(t, 2, 26))
-			var chop := Kit.ease_in(Kit.span(t, 38, 43))
+			var chop := Kit.ease_in(Kit.span(t, 33, 41))
 			var home := Kit.ease_io(Kit.span(t, 54, 76))
 			p.hand_a = Vector2(18, -104).lerp(Vector2(8, -248), up).lerp(Vector2(66, -72), chop).lerp(Vector2(18, -104), home)
 			p.hand_b = Vector2(-10, -98).lerp(Vector2(-26, -150), up * (1.0 - home))
@@ -1564,7 +1587,7 @@ func _strike(c: CanvasItem, k: Dictionary) -> void:
 			var side: float = k.get("side", 1)
 			var base := Vector2(k.x - side * 90.0, k.y)
 			var rise := Kit.overshoot(Kit.span(k.t, 0, 14))
-			var fall := Kit.ease_in(Kit.span(k.t, m.warn, m.warn + 6))
+			var fall := Kit.ease_in(Kit.span(k.t, m.warn - 7, m.warn + 1))      # flat on the first tick that hurts
 			var wob := (sin(k.t * 0.45) * 0.05 * Kit.span(k.t, 14, m.warn) - 0.07 * Kit.ease_io(Kit.span(k.t, 26, m.warn))) * (1.0 - fall)
 			_door(c, base, side, fall, rise, wob)
 			if k.t < 18:
