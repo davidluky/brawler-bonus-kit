@@ -69,3 +69,11 @@ Bonus stage for the street market of Salvador, one or two players, 27 seconds an
 
 A swing that people on the balconies pull up and down, a blindfolded fighter who turns round on the spot before the pot,
 and a squash for the sweets when they land.
+
+## Third round of repairs (cards/repairs_3.md)
+
+1. The bell, the cheer and the confetti ask for `s.t >= PLAY` once (`s.party`), so a freeze cannot skip them. *Proof:* 12 of 12 games with a freeze forced on the last two ticks had their party.
+2. The pot knocks a head only when it moves towards it, and not for 30 ticks after his own blow. *Proof:* 40 bot games, 38 knocks, none within 30 ticks of the fighter's own blow.
+3. Both blows are seen first, then they land; whose comes first is drawn by lot and changes after every tie (`s.lead`). The sweets use the same turn. *Proof:* 10 last blows on the same tick, shared 5 and 5. The turn of the sweets was read, not measured.
+
+`check` GREEN, film looked at (one picture per second). Not played by hand, sounds not listened to.
