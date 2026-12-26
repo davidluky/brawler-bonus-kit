@@ -26,14 +26,18 @@ const WINDS := [360, 780, 1200]
 const PAINT := [Color("d8452f"), Color("2f7fc4"), Color("e8a22e"), Color("2fa37c"), Color("8a55b8"), Color("e6dccb")]
 
 func info() -> Dictionary:
-	return {"kind": "bonus", "title": "Crane stack", "city": "santos", "seconds": 26}
+	return {"kind": "bonus", "title": "Crane stack", "city": "santos", "seconds": 26, "players": 4}
 
 func start() -> void:
+	s.luck = 0
+	s.best = []         # three and four: the cranes that won
+	if s.players > 2:
+		s.luck = rand_int(0, 9999)
 	s.cranes = []
-	for i in 2:
-		s.cranes.append({"boxes": [{"to": 0.0, "off": 0.0, "col": i, "lock": 0, "gold": false, "squash": 0.0, "flash": 0}], "phase": 0.0 if i == 0 else PI,
-			"a": 0.0, "va": 0.0, "jib": FLOOR - 205.0, "load": 0, "col": 2 + i, "gold": false, "fall": {}, "wait": 0, "teeter": 0, "joint": 0, "err": 9.0 - 23.0 * i,
-			"perfect": 0, "calm": 0, "press": 0, "last": 0, "button": 0, "open": 0, "think": 40 + 34 * i})
+	for i in _cranes():
+		s.cranes.append({"boxes": [{"to": 0.0, "off": 0.0, "col": i, "lock": 0, "gold": false, "squash": 0.0, "flash": 0}], "phase": 0.0 if i == 0 else PI if i == 1 else PI * 0.5,
+			"a": 0.0, "va": 0.0, "jib": FLOOR - 205.0, "load": 0, "col": 2 + i, "gold": false, "fall": {}, "wait": 0, "teeter": 0, "joint": 0, "err": 9.0 - 23.0 * i if i < 2 else 12.0,
+			"perfect": 0, "calm": 0, "press": 0, "last": 0, "button": 0, "open": 0, "think": 40 + 34 * i if i < 2 else 57, "turn": 0})
 	s.bits = []      # tumbling containers
 	s.dust = []
 	s.pops = []
@@ -45,6 +49,14 @@ func start() -> void:
 	s.rival = 0
 	s.bird = {"st": "away", "t": 0, "who": 0, "x": -80.0, "y": 90.0, "side": 1.0, "fx": 0.0, "fy": 0.0, "hop": 0, "next": 660}
 	s.win = -1
+	if s.players > 2:
+		for i in _cranes():
+			for p: int in _crew(i):
+				var place := _place_of(p)
+				s.heroes[p].x = place.x
+				s.heroes[p].y = 446.0
+				s.heroes[p].dir = int(place.y)
+		return
 	s.heroes[0].x = 72.0
 	s.heroes[0].y = 446.0
 	if s.players > 1:
@@ -52,6 +64,47 @@ func start() -> void:
 		s.heroes[1].y = 446.0
 	else:
 		s.other = Hero.make(1, 888.0, 446.0, -1)
+
+## Three: three cranes, three towers. Four: two cranes, two friends on each, one container each in turn.
+func _cranes() -> int:
+	return 3 if s.players == 3 else 2
+
+func _base(i: int) -> float:
+	return 186.0 + 294.0 * i if s.players == 3 else BASE[i]
+
+func _mast_x(i: int) -> float:
+	return [36.0, 634.0, 924.0][i] if s.players == 3 else MAST[i]
+
+func _crew(i: int) -> Array:
+	if s.players < 3:
+		return [i]
+	return range(s.players).filter(func(p): return _crane_of(p) == i)
+
+func _crane_of(p: int) -> int:
+	if s.players < 3:
+		return p
+	return (p + int(s.luck)) % 3 if s.players == 3 else ((p + int(s.luck)) % 4) / 2
+
+## Who lets go of the container that hangs there now.
+func _who(i: int) -> int:
+	var crew := _crew(i)
+	return crew[int(s.cranes[i].turn) % crew.size()]
+
+## Where somebody stands, and which way he looks.
+func _place_of(p: int) -> Vector2:
+	var i := _crane_of(p)
+	if s.players == 3:
+		return [Vector2(48, 1), Vector2(612, -1), Vector2(916, -1)][i]
+	var second: bool = _crew(i).find(p) == 1
+	return [Vector2(186 if second else 60, -1 if second else 1), Vector2(774 if second else 900, 1 if second else -1)][i]
+
+func _desk_x(i: int) -> float:
+	if s.players == 3:
+		return [102.0, 453.0 + 147.0 * s.zoom, 862.0][i]
+	return (128.0 if i == 0 else 832.0) - (5.0 - 10.0 * i if s.players == 4 else 0.0)
+
+func _wins(i: int) -> bool:
+	return i in s.best if s.players > 2 else s.win == 2 or s.win == i
 
 func _hero(i: int) -> Dictionary:
 	return s.heroes[i] if i < s.players else s.other
@@ -75,7 +128,7 @@ func _hook(i: int) -> Vector2:
 	var k: Dictionary = s.cranes[i]
 	var rope := 62.0
 	var angle: float = sin(k.phase) * 0.98 + s.wind * 0.12
-	return Vector2(BASE[i] + sin(angle) * 104.0, k.jib + rope + cos(angle) * 34.0 - 10.0)
+	return Vector2(_base(i) + sin(angle) * 104.0, k.jib + rope + cos(angle) * 34.0 - 10.0)
 
 func tick(inputs: Array) -> void:
 	for d in s.dust:
@@ -88,26 +141,32 @@ func tick(inputs: Array) -> void:
 	s.pops = s.pops.filter(func(p): return p.t < 46)
 	s.shake = maxi(s.shake - 1, 0)
 	var top := minf(s.cranes[0].jib, s.cranes[1].jib)
+	if s.players == 3:
+		top = minf(top, s.cranes[2].jib)
+		_hero(_who(1)).x = 505.0 + 147.0 * s.zoom      # he stays in the gap between two towers when the camera pulls back
 	s.zoom = lerpf(s.zoom, minf(1.0, (FLOOR - 62.0) / (FLOOR - top + 36.0)), 0.035)
 	if s.hold > 0:
 		s.hold -= 1
 		s.t -= 1     # the clock waits too, so no event written as s.t == n is skipped by a freeze
 		return
 	_weather()
-	for i in 2:
+	for i in _cranes():
 		var pressed := false
+		var who := _who(i)
 		if s.t < PLAY:
 			if i < s.players:
-				var now: int = inputs[i] & (Kit.PUNCH | Kit.KICK | Kit.JUMP)
+				var now: int = inputs[_who(i)] & (Kit.PUNCH | Kit.KICK | Kit.JUMP)
 				pressed = now & ~int(s.cranes[i].last) != 0
 				s.cranes[i].last = now
 			else:
 				pressed = _wants(i)
 		_crane(i, pressed)
 		if s.t < PLAY or s.win < 0:
-			Hero.step(_hero(i), Kit.PUNCH if pressed else 0)
+			for p: int in _crew(i):
+				Hero.step(_hero(p), Kit.PUNCH if pressed and p == who else 0)
 		else:
-			_hero(i).t += 1
+			for p: int in _crew(i):
+				_hero(p).t += 1
 	_bird()
 	for b in s.bits:
 		b.t += 1
@@ -131,22 +190,40 @@ func tick(inputs: Array) -> void:
 		_decide()
 
 func _count() -> void:
-	for i in 2:
+	for i in _cranes():
 		var k: Dictionary = s.cranes[i]
 		var points: int = (k.boxes.size() - 1) * 100 + k.perfect * 50
 		for b in k.boxes:
 			points += 100 if b.gold else 0
 		if i < s.players:
-			s.score[i] = points
+			for p: int in _crew(i):
+				s.score[p] = points
 		else:
 			s.rival = points
 
 func _decide() -> void:
+	if s.players > 2:
+		var low := 0
+		var points := []
+		for i in _cranes():
+			points.append(s.score[_who(i)])
+		for i in _cranes():
+			if points[i] == points.max():
+				s.best.append(i)
+				for p: int in _crew(i):
+					Hero.cheer(_hero(p))
+			if points[i] < points[low]:
+				low = i
+		s.win = 0
+		play("horn")
+		if s.best.size() < _cranes():
+			s.bird = {"st": "land", "t": 0, "who": low, "x": 480.0, "y": 60.0, "side": 1.0, "fx": 480.0, "fy": 60.0, "hop": 0, "next": 99999}
+		return
 	var a: int = s.score[0]
 	var b: int = s.score[1] if s.players > 1 else s.rival
 	s.win = 2 if a == b else (0 if a > b else 1)
 	play("horn")
-	for i in 2:
+	for i in _cranes():
 		if s.win == 2 or s.win == i:
 			Hero.cheer(_hero(i))
 	if s.win < 2:
@@ -215,10 +292,13 @@ func _crane(i: int, pressed: bool) -> void:
 
 func _land(i: int, k: Dictionary, f: Dictionary) -> void:
 	var n: int = k.boxes.size()
-	var top: float = BASE[i] + _side(k, n - 1)
+	var top: float = _base(i) + _side(k, n - 1)
 	var d: float = f.x - top
 	k.fall = {}
 	k.wait = 16
+	if s.players == 4:          # the next one is for his friend, who must let go of the button first
+		k.turn = 1 - int(k.turn)
+		k.last = -1
 	if s.bird.st == "sit" and s.bird.who == i:   # it will not leave: it hops onto the new roof and complains
 		s.bird.hop = 16
 		play("squawk")
@@ -294,7 +374,7 @@ func _collapse(i: int, k: Dictionary) -> void:
 		var b: Dictionary = k.boxes[j]
 		if b.lock > 0:
 			k.perfect = maxi(k.perfect - 1, 0)
-		s.bits.append({"x": BASE[i] + _side(k, j), "y": FLOOR - TALL * (j + 1), "vx": dir * (0.8 + 0.5 * (j - from)), "vy": -0.6, "a": 0.0, "va": dir * rand_float(0.03, 0.08),
+		s.bits.append({"x": _base(i) + _side(k, j), "y": FLOOR - TALL * (j + 1), "vx": dir * (0.8 + 0.5 * (j - from)), "vy": -0.6, "a": 0.0, "va": dir * rand_float(0.03, 0.08),
 			"col": b.col, "gold": b.gold, "t": 0, "floor": FLOOR + rand_float(4, 26)})
 	k.boxes.resize(from)
 	for b in k.boxes:   # freed of the weight, what is left straightens up a little
@@ -314,10 +394,10 @@ func _puff(x: float, y: float, n: int) -> void:
 func _perch() -> Vector2:
 	var i: int = s.bird.who
 	if s.win >= 0:
-		var h := _hero(i)
+		var h := _hero(_who(i))
 		return Vector2(h.x + h.dir * 4.0, h.y - 160.0)
 	var k: Dictionary = s.cranes[i]
-	return Vector2(BASE[i] + _side(k, k.boxes.size() - 1) + s.bird.side * 24.0, _roof(k))
+	return Vector2(_base(i) + _side(k, k.boxes.size() - 1) + s.bird.side * 24.0, _roof(k))
 
 func _bird() -> void:
 	var b: Dictionary = s.bird
@@ -330,6 +410,8 @@ func _bird() -> void:
 				var a: int = s.cranes[0].boxes.size()
 				var z: int = s.cranes[1].boxes.size()
 				b.who = 0 if a > z else (1 if z > a else rand_int(0, 1))
+				if s.players == 3 and s.cranes[2].boxes.size() + rand_int(0, 1) > s.cranes[b.who].boxes.size():
+					b.who = 2
 				b.side = -1.0 if _side(s.cranes[b.who], s.cranes[b.who].boxes.size() - 1) < 0.0 else 1.0
 				b.st = "land"
 				b.t = 0
@@ -371,7 +453,7 @@ func _aim(i: int) -> float:
 	var k: Dictionary = s.cranes[i]
 	var at := _hook(i)
 	var time := sqrt(2.0 * maxf(_roof(k) - at.y, 1.0) / PULL)
-	return at.x + cos(k.phase) * 0.9 * time - BASE[i] - _side(k, k.boxes.size() - 1)
+	return at.x + cos(k.phase) * 0.9 * time - _base(i) - _side(k, k.boxes.size() - 1)
 
 func _wants(i: int) -> bool:
 	var k: Dictionary = s.cranes[i]
@@ -384,7 +466,8 @@ func _wants(i: int) -> bool:
 	return absf(_aim(i) - k.err - tip) < 4.5
 
 func bot(p: int) -> int:
-	return Kit.PUNCH if s.t < PLAY and s.cranes[p].last == 0 and _wants(p) else 0
+	var i := _crane_of(p)
+	return Kit.PUNCH if s.t < PLAY and _who(i) == p and s.cranes[i].last == 0 and _wants(i) else 0
 
 func finished() -> bool:
 	return s.t >= PLAY + ENDING
@@ -409,11 +492,11 @@ func draw(c: CanvasItem) -> void:
 	var jolt: Vector2 = Vector2(sin(s.t * 2.3), cos(s.t * 3.1)) * s.shake * 0.35
 	_sock(c)
 	c.draw_set_transform_matrix(_cam())
-	for i in 2:
+	for i in _cranes():
 		_mast(c, i)
-	for i in 2:
+	for i in _cranes():
 		_tower(c, i, jolt)
-	for i in 2:
+	for i in _cranes():
 		_jib(c, i)
 	_line(c)
 	for b in s.bits:
@@ -429,13 +512,28 @@ func draw(c: CanvasItem) -> void:
 		var up := Kit.overshoot(Kit.span(p.t, 0, 12))
 		Kit.text(c, "+%d" % p.points, Vector2(p.x, p.y - 34.0 * up), int(24.0 / maxf(s.zoom, 0.6)), Color(0.75, 1.0, 0.8, 1.0 - Kit.span(p.t, 32, 46)))
 	c.draw_set_transform(Vector2.ZERO)
-	for i in 2:
-		_desk(c, i)
-		_person(c, i)
+	for i in _cranes():
+		if s.players < 4:
+			_desk(c, i)
+		for p: int in _crew(i):
+			_person(c, i, p)
+		if s.players == 4:
+			_desk(c, i)
+	if s.players > 2:
+		_arrows(c)
 	if s.bird.st != "away":
 		_pelican(c)
 	_rain(c)
 	c.draw_set_transform(Vector2.ZERO)
+
+## At the start an arrow over each head; with four, all the time over the one of the two who has the button now.
+func _arrows(c: CanvasItem) -> void:
+	for p in s.players:
+		var i := _crane_of(p)
+		if s.t < 100 or s.players == 4 and s.t < PLAY and _who(i) == p:
+			var h := _hero(p)
+			var tip := Vector2(h.x + 4.0 * h.dir, h.y - 194.0 - 6.0 * absf(sin(s.t * 0.14)))
+			Kit.shape(c, PackedVector2Array([tip, tip + Vector2(-13, -20), tip + Vector2(13, -20)]), Hero.CLOTH[p])
 
 ## The two colours that have a shared drawing: name, width and height in list.json.
 const BOX_ART := {0: ["container_red", 180.0, 83.0], 1: ["container_blue", 180.0, 84.0]}
@@ -493,34 +591,34 @@ func _painted_box(c: CanvasItem, paint: Color) -> void:
 
 func _tower(c: CanvasItem, i: int, jolt: Vector2) -> void:
 	var k: Dictionary = s.cranes[i]
-	_shade(c, Vector2(BASE[i], FLOOR + 1.0), 128.0)
-	c.draw_rect(Rect2(BASE[i] - 56, FLOOR, 112, 6), Kit.INK)
-	c.draw_rect(Rect2(BASE[i] - 54, FLOOR + 1, 108, 3), Color("ffd23f"))
+	_shade(c, Vector2(_base(i), FLOOR + 1.0), 128.0)
+	c.draw_rect(Rect2(_base(i) - 56, FLOOR, 112, 6), Kit.INK)
+	c.draw_rect(Rect2(_base(i) - 54, FLOOR + 1, 108, 3), Color("ffd23f"))
 	var n: int = k.boxes.size()
 	for j in n:
 		var b: Dictionary = k.boxes[j]
 		var turn: float = (_bend(k, j + 1) - _bend(k, j)) / TALL
 		if k.teeter > 0 and j > k.joint:
 			turn += sin(k.teeter * 0.45 + j) * 0.03
-		var at := Vector2(BASE[i] + _side(k, j), FLOOR - TALL * j)
+		var at := Vector2(_base(i) + _side(k, j), FLOOR - TALL * j)
 		if j > 0:
 			at += jolt * (float(j) / n)
 		var tint := Color(0, 0, 0, 0)
-		if s.win == i or s.win == 2:   # the winner's tower lights up in their colour, from the quay to the roof
+		if s.win >= 0 and _wins(i):   # the winner's tower lights up in their colour, from the quay to the roof
 			var wave: float = (s.t - PLAY - 74) * 0.45 - j
 			if wave > 0.0:
-				tint = Hero.CLOTH[i].lightened(0.45)
+				tint = Hero.CLOTH[_crew(i)[j % _crew(i).size()]].lightened(0.45)
 				tint.a = 0.85 if wave < 2.0 else 0.42 + 0.16 * sin(s.t * 0.25 - j * 0.7)
 		_box(c, Transform2D(turn, Vector2(1.0 + b.squash * 0.35, 1.0 - b.squash), 0.0, at), b.col, b.gold, b.lock, b.flash, tint)
 	if k.teeter > 0:   # it is about to go: rust falls from the bad joint
-		var at := Vector2(BASE[i] + _side(k, k.joint), FLOOR - TALL * (k.joint + 1))
+		var at := Vector2(_base(i) + _side(k, k.joint), FLOOR - TALL * (k.joint + 1))
 		for j in 6:
 			var u := fmod(k.teeter * 0.05 + j * 0.17, 1.0)
 			c.draw_circle(at + Vector2(-44 + j * 17, 40 * u * u), 2.8 * (1.0 - u * 0.5), Color("ffb35c"))
 
 func _mast(c: CanvasItem, i: int) -> void:
 	var k: Dictionary = s.cranes[i]
-	var x: float = MAST[i]
+	var x: float = _mast_x(i)
 	var top: float = k.jib
 	var col := Color("ef7d2d")
 	_shade(c, Vector2(x, FLOOR + 2.0), 80.0)
@@ -540,7 +638,7 @@ func _mast(c: CanvasItem, i: int) -> void:
 func _jib(c: CanvasItem, i: int) -> void:
 	var k: Dictionary = s.cranes[i]
 	var dir := 1.0 if i == 0 else -1.0
-	var x: float = MAST[i]
+	var x: float = _mast_x(i)
 	var y: float = k.jib
 	var col := Color("ef7d2d")
 	var tip := x + dir * 212.0
@@ -553,10 +651,10 @@ func _jib(c: CanvasItem, i: int) -> void:
 	for pair in [[Vector2(x - dir * 48, y), Vector2(tip, y)], [Vector2(x, y - 20), Vector2(tip, y - 3)], [Vector2(x - dir * 48, y), Vector2(x, y - 20)]]:
 		c.draw_line(pair[0], pair[1], col, 4.5)
 	Kit.box(c, Rect2(x - dir * 48 - 13, y - 2, 26, 20), Color("6b6278"))
-	Kit.shape(c, PackedVector2Array([Vector2(x - 15, y + 2), Vector2(x + 15, y + 2), Vector2(x + 12, y + 28), Vector2(x - 12, y + 28)]), Hero.CLOTH[i], 3.0)
+	Kit.shape(c, PackedVector2Array([Vector2(x - 15, y + 2), Vector2(x + 15, y + 2), Vector2(x + 12, y + 28), Vector2(x - 12, y + 28)]), Hero.CLOTH[_who(i)], 3.0)
 	c.draw_rect(Rect2(x - 9, y + 8, 18, 10), Color("bff1ff"))
 	# trolley, ropes, spreader and what hangs from it
-	var pivot := Vector2(BASE[i], y + 5.0)
+	var pivot := Vector2(_base(i), y + 5.0)
 	Kit.box(c, Rect2(pivot.x - 15, pivot.y - 7, 30, 10), Color("ffd23f"))
 	var held: bool = k.fall.is_empty() and k.wait == 0 and s.t < PLAY
 	var hook := _hook(i)
@@ -586,7 +684,7 @@ func _jib(c: CanvasItem, i: int) -> void:
 
 func _desk(c: CanvasItem, i: int) -> void:
 	var k: Dictionary = s.cranes[i]
-	var x := 128.0 if i == 0 else 832.0
+	var x := _desk_x(i)
 	var y := 452.0
 	Kit.shadow(c, Vector2(x, y), 62.0)
 	Kit.shape(c, PackedVector2Array([Vector2(x - 20, y), Vector2(x - 15, y - 72), Vector2(x + 15, y - 72), Vector2(x + 20, y)]), Color("6b6278"), 3.0)
@@ -600,9 +698,9 @@ func _desk(c: CanvasItem, i: int) -> void:
 	if ready and int(s.t) % 40 < 14 and s.t < 240:
 		c.draw_arc(Vector2(x, y - 88), 24.0, PI, TAU, 16, Color("ffe08a"), 4.0)
 
-func _person(c: CanvasItem, i: int) -> void:
-	var h := _hero(i)
-	if s.win >= 0 and s.win < 2 and s.win != i:   # he folds up, hands on his knees, and carries a pelican
+func _person(c: CanvasItem, i: int, p: int) -> void:
+	var h := _hero(p)
+	if s.win >= 0 and not _wins(i):   # he folds up, hands on his knees, and carries a pelican
 		var sad := h.duplicate()
 		sad.st = "guard"
 		var u := Kit.ease_io(Kit.span(s.t, PLAY + 80, PLAY + 105))
@@ -620,19 +718,21 @@ func _person(c: CanvasItem, i: int) -> void:
 func _line(c: CanvasItem) -> void:
 	if s.t < PLAY + 10:
 		return
-	var roofs := [_roof(s.cranes[0]), _roof(s.cranes[1])]
+	var roofs := []
+	for k in s.cranes:
+		roofs.append(_roof(k))
 	var u := Kit.ease_io(Kit.span(s.t, PLAY + 10, PLAY + 72))
-	for i in 2:
-		var y := maxf(lerpf(FLOOR, minf(roofs[0], roofs[1]), u), roofs[i])
-		var x: float = BASE[i]
+	for i in _cranes():
+		var y := maxf(lerpf(FLOOR, roofs.min(), u), roofs[i])
+		var x: float = _base(i)
 		c.draw_line(Vector2(x - 84, y), Vector2(x + 84, y), Kit.INK, 8.0)
 		for j in 9:
 			c.draw_circle(Vector2(x - 80 + j * 20, y), 5.0, Color("fff1a8") if (j + s.t / 5) % 3 != 0 else Color("ff8a3c"))
 	if s.win < 0:
 		return
-	for i in 2:
-		if s.win == i or s.win == 2:
-			var at := Vector2(BASE[i] + _side(s.cranes[i], s.cranes[i].boxes.size() - 1), roofs[i])
+	for i in _cranes():
+		if _wins(i):
+			var at := Vector2(_base(i) + _side(s.cranes[i], s.cranes[i].boxes.size() - 1), roofs[i])
 			for j in 26:
 				var age := fmod(s.t * 0.017 + Kit.noise(j) , 1.0)
 				var p := at + Vector2((Kit.noise(j + 60) - 0.5) * 260.0 * age, -110.0 * Kit.swell(age * 0.75) + 60.0 * age * age)
@@ -704,10 +804,11 @@ func _up(x: float, y: float, z: float, beat: float) -> Vector2:
 
 ## The wind sock between the towers says it before the wind comes.
 func _sock(c: CanvasItem) -> void:
-	var pole := Vector2(480, 262)
-	c.draw_line(Vector2(480, 440), pole, Kit.INK, 8.0)
-	c.draw_line(Vector2(480, 440), pole, Color("cfc6d2"), 3.5)
-	Kit.shadow(c, Vector2(480, 441), 34.0)
+	var foot := 480.0 if s.players != 3 else 334.0
+	var pole := Vector2(foot, 262)
+	c.draw_line(Vector2(foot, 440), pole, Kit.INK, 8.0)
+	c.draw_line(Vector2(foot, 440), pole, Color("cfc6d2"), 3.5)
+	Kit.shadow(c, Vector2(foot, 441), 34.0)
 	var full := absf(s.wind)
 	for at: int in WINDS:
 		full = maxf(full, 0.75 * Kit.span(s.t, at, at + 30) * (1.0 - Kit.span(s.t, at + 130, at + 165)))
