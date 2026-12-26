@@ -2,15 +2,20 @@ extends "res://kit/piece.gd"
 ## CONFETTI over the arches.
 ## Always   paper falls, each piece turning on its own: bright side, thin edge, dark side. It lands, lies a while, fades.
 ## 0.8 s    the first streamer is thrown from above: the roll flies ahead, the ribbon opens behind it, sinks and stays.
-## 2.5 s    a fuse spits at the bottom of the screen, half a second later two cannons fire from below the edge: a fan of
+## 1.8 s    a fuse burns at one of the painted cannons on the pavement; half a second later it squats and fires: a fan of
 ##          paper goes up fast, stops in the air and comes down slowly for six seconds.
-## then     streamers every one or two seconds, a cannon every seven to ten. The paper already in the air jumps with the shot.
+## 9 s      the peak: all the cannons in a roll, and nine streamers in one second. Then quiet again, only paper.
+## then     a small one, a great one, about seven seconds apart. The paper already in the air jumps with the shot.
 ## Pieces have places in the street, so they stay where they fell when the camera walks. The street repeats every ROAD px,
 ## always outside the picture.
 const ROAD := 1500.0
 const SIDE := 470.0      # longer than the longest flight of a streamer (430 px) with its curl, roll and shadow
 const FUSE := 32
 const DRAG := 0.055
+const CANNONS := 3        # painted cardboard cannons on the pavement, always at the same places of the street
+const CANNON_AT := 398.0
+const CANNON_Y := 378.0   # their wheels
+const MOUTH := 288.0      # and their mouth
 const PAPER: Array[Color] = [Color("ffd42e"), Color("ff4f8b"), Color("28c4e8"), Color("7ddc3c"), Color("ff7a2b"), Color("fff4dc"), Color("a95cf0")]
 
 func info() -> Dictionary:
@@ -18,23 +23,30 @@ func info() -> Dictionary:
 
 func start() -> void:
 	s.shots = []        # {t: tick of the bang, x: place, n: number for the shapes}
-	s.next_shot = 150
+	s.next_shot = 110
+	s.great = false
 	s.ribbons = []      # {t, x, y, dir, tint, far}
 	s.next_ribbon = 48
+	s.rush = 0
 
 func tick(_inputs: Array) -> void:
 	var now: int = s.t
 	if now == s.next_shot:
-		s.shots.append({"t": now + FUSE, "x": rand_float(0.0, ROAD), "n": rand_int(0, 9999)})
-		s.next_shot = now + rand_int(430, 600)
+		s.shots.append({"t": now + FUSE, "one": rand_int(0, CANNONS - 1), "big": s.great, "n": rand_int(0, 9999)})
+		s.great = not s.great          # one alone, then all together: a small one, a great one
+		s.next_shot = now + rand_int(400, 460)
 		play("fuse")
 	for shot: Dictionary in s.shots:
 		if now == shot.t:
 			play("bang")
+			if shot.big:                   # the peak: the whole street throws its streamers at once
+				s.rush = 9
+				s.next_ribbon = now + 6
 	if now == s.next_ribbon:
 		s.ribbons.append({"t": now, "x": rand_float(0.0, ROAD), "y": rand_float(362.0, 500.0), "dir": rand_int(0, 1) * 2 - 1,
 			"tint": rand_int(0, 6), "far": rand_float(280.0, 430.0)})
-		s.next_ribbon = now + rand_int(45, 110)
+		s.rush = maxi(int(s.rush) - 1, 0)
+		s.next_ribbon = now + (rand_int(3, 7) if s.rush > 0 else rand_int(110, 170))
 		play("whirr")
 	if not s.shots.is_empty() and now - s.shots[0].t > 700:
 		s.shots.pop_front()
@@ -107,44 +119,114 @@ func _rain(c: CanvasItem, from: int, many: int, big: float, near: bool) -> void:
 		elif not near:
 			_lying(c, Vector2(x, ground), size, n, 0.85 * (1.0 - Kit.span(age - fall, 90, rest)))
 
+## The kick of a cannon: 0 at rest, 1 pressed to the ground, then it springs up.
+func _kick(k: int) -> float:
+	var out := 0.0
+	for shot: Dictionary in s.shots:
+		var age: float = s.t - shot.t - _late(shot, k)
+		if age >= 0.0 and age < 40.0 and _fires(shot, k):
+			out = exp(-age * 0.12) * cos(age * 0.55)
+	return out
+
+func _fires(shot: Dictionary, k: int) -> bool:
+	return shot.big or shot.one == k
+
+func _late(shot: Dictionary, k: int) -> int:           # all together, but not on the same tick: a roll
+	return ((k - int(shot.one) + CANNONS) % CANNONS) * 7 if shot.big else 0
+
+func _cannon(c: CanvasItem, k: int) -> void:
+	var x := _place(CANNON_AT + k * ROAD / CANNONS)
+	if x < -80.0 or x > Kit.W + 80.0:
+		return
+	var kick := _kick(k)
+	Kit.shadow(c, Vector2(x, CANNON_Y), 92)
+	# a carnival cannon: a round breech with its knob, a barrel that opens like a trumpet, and one big wheel. It leans, and rolls back
+	var way := 1.0 if k % 2 == 0 else -1.0
+	var tone: Color = PAPER[[1, 2, 6][k]]
+	var roll := -way * 9.0 * kick
+	c.draw_line(Vector2(x - way * 14 + roll, CANNON_Y - 26), Vector2(x - way * 52 + roll, CANNON_Y - 3), Kit.INK, 13)      # its tail on the ground
+	c.draw_line(Vector2(x - way * 14 + roll, CANNON_Y - 26), Vector2(x - way * 52 + roll, CANNON_Y - 3), Color("8a4a26"), 7)
+	c.draw_set_transform(Vector2(x - way * 5 + roll, CANNON_Y - 28), way * (0.32 - 0.1 * kick), Vector2(1.0 + 0.2 * kick, 1.0 - 0.26 * kick))
+	Kit.disc(c, Vector2(0, 27), 7, PAPER[0])
+	Kit.disc(c, Vector2(0, 8), 20, tone.darkened(0.2))
+	Kit.shape(c, PackedVector2Array([Vector2(-20, 8), Vector2(20, 8), Vector2(15, -46), Vector2(24, -64), Vector2(-24, -64), Vector2(-15, -46)]), tone)
+	c.draw_colored_polygon(PackedVector2Array([Vector2(8, 6), Vector2(18, 6), Vector2(13, -46), Vector2(21, -62), Vector2(10, -62), Vector2(6, -46)]), Color(0.2, 0.02, 0.25, 0.3))
+	c.draw_line(Vector2(-13, 4), Vector2(-10, -42), Color(1, 1, 1, 0.5), 4)
+	for y in [-4.0, -40.0]:                    # gold rings round the barrel
+		var w: float = 19.0 if y > -20.0 else 16.0
+		c.draw_line(Vector2(-w - 1, y), Vector2(w + 1, y), Kit.INK, 10)
+		c.draw_line(Vector2(-w, y), Vector2(w, y), PAPER[0], 5)
+	for q in 3:                                # paper dots, stuck on by hand
+		c.draw_circle(Vector2(-6 + 6 * q, -15 - 7 * (q % 2)), 3.5, Color("fff4dc"))
+	c.draw_set_transform_matrix(Transform2D(way * (0.32 - 0.1 * kick), Vector2(1.0 + 0.2 * kick, 1.0 - 0.26 * kick), 0.0, Vector2(x - way * 5 + roll, CANNON_Y - 28)) * Transform2D(0.0, Vector2(1, 0.3), 0.0, Vector2(0, -65)))
+	c.draw_circle(Vector2.ZERO, 26, Kit.INK)
+	c.draw_circle(Vector2.ZERO, 22, PAPER[0])
+	c.draw_circle(Vector2.ZERO, 16, Color("35143d"))
+	c.draw_set_transform(Vector2.ZERO)
+	var hub := Vector2(x + roll, CANNON_Y - 22)
+	c.draw_circle(hub, 24, Kit.INK)
+	c.draw_circle(hub, 20.5, Color("c9793a"))
+	c.draw_circle(hub, 14.5, Color("4a2438"))
+	for q in 4:
+		var spoke := Vector2.from_angle(q * PI / 4.0 + roll * 0.05) * 16.0
+		c.draw_line(hub - spoke, hub + spoke, Color("e09a4c"), 4)
+	Kit.disc(c, hub, 5.5, PAPER[0], 2.5)
+
+func _mouth(k: int) -> Vector2:
+	return Vector2(23.0 if k % 2 == 0 else -23.0, 0)
+
 func _shot(c: CanvasItem, shot: Dictionary) -> void:
-	var age: float = s.t - shot.t
 	var first: int = shot.n
-	for side in 2:
-		var x0: float = shot.x + side * ROAD * 0.5
-		var mouth := Vector2(_place(x0), 552.0)
-		if age < 0.0:       # the fuse
-			for k in 7:
-				var a := -PI * (0.15 + 0.7 * Kit.noise(k * 7 + int(s.t / 2)))
-				var tip := mouth + Vector2.from_angle(a) * (22.0 + 40.0 * Kit.noise(k + int(s.t / 2) * 11))
-				c.draw_line(mouth, tip, Color(1.0, 0.85, 0.35, 0.8), 2.5)
+	for side in CANNONS:
+		if not _fires(shot, side):
 			continue
-		if age < 10.0:      # tongue of light
-			var k := 1.0 - age / 10.0
-			c.draw_colored_polygon(PackedVector2Array([mouth + Vector2(-26, 0), mouth + Vector2(-70 * k - 8, -170 * k - 20),
-				mouth + Vector2(0, -250 * k - 30), mouth + Vector2(70 * k + 8, -170 * k - 20), mouth + Vector2(26, 0)]), Color(1.0, 0.93, 0.6, 0.75 * k))
-		if age < 80.0:      # smoke rolls out and thins
-			var u := age / 80.0
-			for k in (3 if light else 8):
-				var a := -PI * (0.2 + 0.6 * k / 7.0)
-				var p := mouth + Vector2.from_angle(a) * Kit.ease_out(u) * (70.0 + 60.0 * Kit.noise(first + k)) + Vector2(0, -20.0 * u)
-				c.draw_circle(p, (10.0 + 30.0 * Kit.ease_out(u)) * (0.7 + 0.5 * Kit.noise(first + k + 40)), Color(0.98, 0.86, 0.95, 0.17 * (1.0 - u)))
-		for i in (24 if light else 74):
+		var age: float = s.t - shot.t - _late(shot, side)
+		var x0: float = CANNON_AT + side * ROAD / CANNONS
+		x0 += _mouth(side).x
+		var mouth := Vector2(_place(x0), MOUTH)
+		if mouth.x < -260.0 or mouth.x > Kit.W + 260.0:
+			continue
+		if age < 0.0:       # the fuse burns along its cord, up to the foot of the tube
+			var left := clampf(-age / FUSE, 0.0, 1.0)
+			var foot := mouth - _mouth(side) * 1.9 + Vector2(0, 74)
+			var cord := foot + Vector2(-signf(_mouth(side).x) * 34.0 * left, 8.0 * sin(left * 5.0))
+			c.draw_line(foot, cord, Kit.INK, 5)
+			c.draw_line(foot, cord, Color("fff4dc"), 2.5)
+			for k in 7:
+				var tip := cord + Vector2.from_angle(TAU * Kit.noise(k * 7 + int(s.t / 2))) * (9.0 + 17.0 * Kit.noise(k + int(s.t / 2) * 11))
+				c.draw_line(cord, tip, Color(1.0, 0.85, 0.35, 0.9), 2.5)
+			c.draw_circle(cord, 5, Color(1, 1, 0.85))
+			continue
+		if age < 9.0:      # the flash: a star with points, not a flat sheet, high above the heads
+			var k := 1.0 - age / 9.0
+			var star := PackedVector2Array()
+			for q in 9:
+				var a := -PI + PI * q / 8.0
+				star.append(mouth + Vector2.from_angle(a) * (130.0 if q % 2 == 1 else 46.0) * k)
+			c.draw_colored_polygon(star, Color("ffd42e", 0.9))
+			c.draw_circle(mouth + Vector2(0, -14), 34.0 * k, Color(1, 1, 0.9, 0.95))
+		if age < 70.0:      # smoke rolls out and thins
+			var u := age / 70.0
+			for k in (3 if light else 7):
+				var a := -PI * (0.12 + 0.76 * k / 6.0)
+				var p := mouth + Vector2.from_angle(a) * Kit.ease_out(u) * (50.0 + 40.0 * Kit.noise(first + k)) + Vector2(0, -26.0 * u)
+				c.draw_circle(p, (9.0 + 20.0 * Kit.ease_out(u)) * (0.7 + 0.5 * Kit.noise(first + k + 40)), Color(1.0, 0.95, 0.98, 0.4 * (1.0 - u)))
+		for i in ((28 if light else 110) if shot.big else (24 if light else 74)):
 			var n := first + i * 13 + side * 5003
 			var ground := 358.0 + 145.0 * Kit.noise(n + 1)
-			var aim := -PI * 0.5 + (Kit.noise(n + 2) - 0.5) * 1.05
-			var push := Vector2.from_angle(aim) * (13.0 + 18.0 * Kit.noise(n + 3))
+			var aim := -PI * 0.5 + 0.012 * _mouth(side).x + (Kit.noise(n + 2) - 0.5) * 1.05
+			var push := Vector2.from_angle(aim) * (8.0 + 13.0 * Kit.noise(n + 3))
 			var sink := 1.0 + 0.8 * Kit.noise(n + 4)
-			var landing := (ground - 552.0 - push.y / DRAG) / sink + 1.0 / DRAG
+			var landing := (ground - MOUTH - push.y / DRAG) / sink + 1.0 / DRAG
 			var t := minf(age, landing)
 			var gone := (1.0 - exp(-DRAG * t)) / DRAG
 			var speed := 0.05 + 0.06 * Kit.noise(n + 5)
 			var loose := Kit.span(t, 20, 70) * minf(1.0, (landing - t) / 40.0)
 			var x := _place(x0) + push.x * gone + sin(t * speed + n) * 26.0 * loose
-			var y := 552.0 + push.y * gone + sink * (t - gone)
+			var y := MOUTH + push.y * gone + sink * (t - gone)
 			if x < -30.0 or x > 990.0:
 				continue
-			var size := 8.0 + 6.0 * Kit.noise(n + 6)
+			var size := (8.0 + 6.0 * Kit.noise(n + 6)) * (1.35 if shot.big else 1.0)
 			if age < landing:
 				_paper(c, Vector2(x, y), size, n + t * 0.03, n + t * speed * 2.8 + 9.0 * exp(-t * 0.05), n, 1.0)
 			else:
@@ -199,6 +281,8 @@ func draw(c: CanvasItem) -> void:
 	c.draw_rect(Rect2(0, 0, Kit.W, 250), veil)
 	c.draw_primitive(PackedVector2Array([Vector2(0, 250), Vector2(Kit.W, 250), Vector2(Kit.W, 340), Vector2(0, 340)]),
 		PackedColorArray([veil, veil, Color(veil, 0.0), Color(veil, 0.0)]), PackedVector2Array())
+	for k in CANNONS:
+		_cannon(c, k)
 	for r: Dictionary in s.ribbons:
 		_ribbon(c, r)
 	_rain(c, 0, 34 if light else 130, 11.0, false)
