@@ -53,3 +53,46 @@ In my own runs the bots serve about 15 skewers a match between them, about half 
 
 Bigger meat with a clearer fat cap, a hit stop and a burst on every serve, a short drum roll in the last five seconds,
 and a proper drawn table and plates.
+
+## Second pass
+
+A player would say: **"Nothing happens for eight seconds, and I cannot see which meat is ready."**
+
+| line | before | after |
+|---|---|---|
+| 1 clear | 0 (0-4 s) | 1 (1.8 s) |
+| 2 announced | 1 (8 s, tiny sparkle) | 2 (4 s, 14.7 s) |
+| 4 weight | 1 (8.5 s, 11.2 s) | 1 (8.4 s, 15.3 s) |
+| 10 real things | 1 (6 s, muddy brown meat) | 1 (5 s) |
+| 11 the end | 1 (26.5-28.5 s, a still picture) | 2 (26.9-28.5 s) |
+| **total** | **4** | **7** |
+
+Three changes:
+
+1. **The meat speaks.** Three colours that cannot be mixed up: pink is raw, gold is ready, black is burnt. The pieces are taller. A round arrow says "turn me", a golden arrow up says "take me off".
+2. **It starts at once.** The first four skewers drop in within two seconds and are half done, so the first turn comes after about two seconds and the first points after about four (it was almost nine).
+3. **Serving and the end have weight.** The plate jumps and the game stops for an instant when a good skewer lands. At the end the fire of the winner leaps up and thirteen skewers rain onto one plate; the loser gets the last black one.
+
+The marks were given by a fresh agent (Claude) that had not worked on the piece. It got the old and the new film under neutral letters, without being told which was which. It saw pictures only: nobody has listened to the sound or played with a keyboard. After these marks the two "+150" labels, which covered each other, were moved apart, and the same judge looked again: 7.
+
+Still weak: turning a skewer has little impact. The judge says the golden meat looks a bit like corn or bread. Around 15 s arrows, numbers and falling meat come together. A draw has no joke about the loser.
+
+## Three and four
+
+**Three: three grills with three skewers each**, one cook at each, and a longer table with three plates. The meat and the cooks keep their
+size; a grill is one skewer shorter. **Four: two grills with two cooks each.** The grills are the ones for two, with four skewers. Two cooks
+at one grill push each other aside and share the points.
+
+- **Who eats the burnt one?** With two it is the other cook, as before. With three it flies to whoever has the most points of the other two,
+  so the leader is held back. With four it goes to one of the two cooks at the other grill, the one who is not chewing already.
+- **The end.** Every winner gets a plate and a heap of meat, everybody else a last black one and a green face.
+- **Fair.** Grills and ends turn with each game. **Wins by place**, games of the bot: three 10, 12, 8 in `check` and 40, 32, 31 in 80
+  others; four 14, 18, 17, 13 in `check` and 50, 48, 45, 47 in 80 others (a draw counts for all who share it).
+- **Length.** 28.5 s, as with two. The first 1.5 s show an arrow over each head.
+- **One and two did not change.** Twelve games each with one and with two, compared tick by tick with the piece of the second pass:
+  identical.
+
+This branch stands on `piece/barbecue-second-pass`. If that one is merged first, only the part for three and four is left here.
+
+Weak points: with four, two friends often want the same skewer and stand shoulder to shoulder; the arms then overlap. With three the
+outer grills reach the edge of the screen. Watched on film, not played by hand.
