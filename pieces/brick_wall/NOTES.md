@@ -64,3 +64,12 @@ of up to 3. Made by Claude (AI). Seconds below are from `bash kit.sh film brick_
 
 A bit more room for the man (move him or have the bot stand away from him), taller heaps, and a dust cloud that hangs
 longer before the painting shows.
+
+## Third round of repairs (cards/repairs_3.md)
+
+1. All blows are seen first; both on the same weak brick share the section and the 300. A falling brick hits everybody under it. *Proof:* 20 of 20 shared, 20 of 20 on both heads.
+2. When the time runs out with a wall standing, nobody cheers: they cough three times into their hands, with puffs, and a "?" comes up. *Proof:* stills; no cheer in that game.
+3. The fighters are drawn with `Hero.draw`; the dust is a pale veil and loose puffs over them. `Hero._pose` is not used any more.
+
+Weak points: the shrug is only the "?", because the fighters have no such pose. The veil follows the standing body, not the arms, so raised arms stay clean, and the clean blinking eyes are gone.
+`check` GREEN, film looked at. Not played by hand, sounds not listened to.
