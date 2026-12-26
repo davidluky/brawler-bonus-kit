@@ -81,7 +81,7 @@ func start() -> void:
 	s.bump = [-999, -999]   # tick when something landed on each counter
 	s.sellers = []
 	for i in 2:
-		s.sellers.append({"x": SELL_X[i], "y": 430.0, "ty": 430.0, "st": "idle", "t": 0, "kind": "", "high": true, "again": ""})
+		s.sellers.append({"x": SELL_X[i], "y": 430.0, "ty": 430.0, "st": "idle", "t": 0, "kind": "", "high": true, "again": "", "sorry": false})
 	s.queue = [{"kind": "sardine", "left": 3}, {"kind": "snapper", "left": 3}]
 	s.cue = 30
 	s.turn = 0
@@ -89,6 +89,8 @@ func start() -> void:
 	s.stepped = -999
 	s.tuna = ""
 	s.over = 0
+	s.party = false
+	s.lead = rand_int(0, 1)   # who gets it when both hit the same thing on the same tick; then it is the other one's turn
 	s.won = false
 	s.hold = 0
 	s.shake = 0.0
@@ -118,7 +120,8 @@ func tick(inputs: Array) -> void:
 		var h: Dictionary = s.heroes[i]
 		Hero.step(h, inputs[i] if s.over == 0 else 0)
 		h.x = clampf(h.x, MIN_X, MAX_X)
-	if s.over > 0 and s.t == s.over + 14:
+	if s.over > 0 and not s.party and s.t >= s.over + 14:   # never "==": the freeze of a blow can skip a tick
+		s.party = true
 		for h in s.heroes:
 			Hero.cheer(h)
 		for sl in s.sellers:
@@ -149,7 +152,7 @@ func _pace() -> void:
 		for sl in s.sellers:
 			if sl.st == "idle":
 				_pose(sl, "clap")
-	if s.t == TUNA_CALL:
+	if s.tuna == "" and s.t >= TUNA_CALL:
 		play("horn")
 		s.tuna = "heave"
 		var sl: Dictionary = s.sellers[0]
@@ -228,13 +231,14 @@ func _sellers() -> void:
 						_pose(sl, "throw")
 			"throw", "shove", "clap", "stop":
 				if sl.t >= 18:
-					_pose(sl, "idle")
+					_pose(sl, "sad" if sl.sorry else "idle")   # a crate broke while this one was busy: now the sorrow
+					sl.sorry = false
 			"catch", "sad":
 				if sl.t >= 26:
 					_pose(sl, "idle")
 			"heave":
 				sl.y += clampf(sl.ty - sl.y, -2.6, 2.6)
-				if s.t == TUNA_GO:
+				if s.t >= TUNA_GO:
 					_throw(0, "tuna", 430.0, TUNA_Z, 2.0)
 					s.tuna = "fly"
 					play("whoosh")
@@ -429,41 +433,56 @@ func _boxes() -> void:
 	s.boxes = keep
 
 func _hits() -> void:
-	for h in s.heroes:
+	var taken := []   # what was already hit on this very tick, by the one whose turn it is
+	var shared := false
+	for i in s.players:
+		var h: Dictionary = s.heroes[(i + int(s.lead)) % int(s.players)]
 		var b: Dictionary = Hero.blow(h)
 		if b.is_empty() or h.get("spent", -1) == h.swing:
 			continue
-		var kind: String = b.kind
-		var key := "swing%d" % h.slot
 		var done := false
 		for f in s.fish:
-			if not f.st in ["fly", "tire"]:
+			var late: bool = f.id in taken and f.st == "sent"
+			if not (f.st in ["fly", "tire"] or late) or not _on_fish(h, b, f):
 				continue
-			var tuna: bool = f.kind == "tuna"
-			if not tuna and (kind == "punch" and f.z < 120.0 or kind == "kick" and f.z > 120.0):
-				continue
-			if absf(f.y - h.y) > Kit.LANE:
-				continue
-			var half := 82.0 if tuna else 26.0
-			var ahead: float = (f.x - h.x) * h.dir
-			if ahead < (-half if tuna else 18.0) or ahead - half > b.reach - 30.0 or f.seen.get(key, -1) == h.swing:
-				continue
-			f.seen[key] = h.swing
 			h.spent = h.swing
-			_strike(f, h)
+			if late:   # his friend was given it: the next one is his
+				shared = true
+			else:
+				f.seen["swing%d" % h.slot] = h.swing
+				taken.append(f.id)
+				_strike(f, h)
 			done = true
 			break
-		if done or kind == "punch":
+		if done or b.kind == "punch":
 			continue
 		for bx in s.boxes:
-			if bx.st != "slide" or absf(bx.y - h.y) > Kit.LANE:
+			var late: bool = bx.id in taken
+			if not (bx.st == "slide" or late) or absf(bx.y - h.y) > Kit.LANE:
 				continue
 			var ahead: float = (bx.x - h.x) * h.dir
 			if ahead < -32.0 or ahead - 32.0 > b.reach - 30.0:
 				continue
 			h.spent = h.swing
-			_crack(bx, h)
+			if late:
+				shared = true
+			else:
+				taken.append(bx.id)
+				_crack(bx, h)
 			break
+	if shared:
+		s.lead = 1 - int(s.lead)
+
+## Does this blow reach this fish? A punch is for the high ones, a kick for the low ones, anything for the tuna.
+func _on_fish(h: Dictionary, b: Dictionary, f: Dictionary) -> bool:
+	var tuna: bool = f.kind == "tuna"
+	if not tuna and (b.kind == "punch" and f.z < 120.0 or b.kind == "kick" and f.z > 120.0):
+		return false
+	if absf(f.y - h.y) > Kit.LANE or f.seen.get("swing%d" % h.slot, -1) == h.swing:
+		return false
+	var half := 82.0 if tuna else 26.0
+	var ahead: float = (f.x - h.x) * h.dir
+	return ahead >= (-half if tuna else 18.0) and ahead - half <= b.reach - 30.0
 
 func _strike(f: Dictionary, h: Dictionary) -> void:
 	var with_it: bool = int(h.dir) == int(f.dir)
@@ -510,7 +529,9 @@ func _crack(bx: Dictionary, h: Dictionary) -> void:
 	_spray(bx.x, bx.y, 30.0, 10, "ice", h.dir)
 	s.pops.append({"x": bx.x, "y": bx.y - 80.0, "t": 0, "text": "-50", "size": 24, "gold": false})
 	var sl: Dictionary = s.sellers[1 if bx.dir > 0 else 0]
-	if not sl.st in ["heave", "cheer"]:
+	if sl.st in ["step", "wind"]:   # the throw comes first, or a fish is lost and a crate waits in the street for ever
+		sl.sorry = true
+	elif not sl.st in ["heave", "throw_big", "cheer"]:
 		_pose(sl, "sad")
 
 func _spray(x: float, y: float, z: float, n: int, kind: String, push: float) -> void:
