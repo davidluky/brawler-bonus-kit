@@ -386,17 +386,18 @@ func _golden(hands: Array) -> void:
 
 func _ride() -> void:
 	var car: Dictionary = s.car
-	if car.on >= 0:                                     # the others make room for the king
-		for i in s.heroes.size():
-			var h: Dictionary = s.heroes[i]
-			if i != car.on:
-				h.y = lerpf(h.y, 374.0, 0.07)
-				if absf(h.x - car.x) < 105.0:
-					h.x = clampf(h.x + (4.0 if h.x > car.x or h.x == car.x and i % 2 == 0 else -4.0), 40.0, 920.0)
+	if car.on >= 0:                                     # the others make room for the king, each on his own place
+		var rest := range(s.heroes.size()).filter(func(i): return i != car.on)
+		rest.sort_custom(func(a, b): return s.heroes[a].x < s.heroes[b].x)
+		var places: Array = {1: [260.0], 2: [250.0, 710.0], 3: [170.0, 320.0, 700.0]}[rest.size()]
+		for q in rest.size():
+			var h: Dictionary = s.heroes[rest[q]]
+			h.y = lerpf(h.y, 380.0, 0.07)
+			h.x += clampf((places[q] - h.x) * 0.12, -6.5, 6.5)
+			h.dir = 1 if h.x < 480.0 else -1
 	if s.mode == "ride":
 		if car.on >= 0:
-			car.v *= 0.985                              # it slows down with its king in the middle of the tube
-			car.x = clampf(car.x + car.v * 5.0, 170.0, 790.0)
+			car.x = lerpf(car.x, 480.0, 0.09)           # it stops with its king in the middle of the tube
 			s.heroes[car.on].x = car.x
 		for i in s.heroes.size():
 			s.me[i].bum = 0
