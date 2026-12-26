@@ -147,7 +147,7 @@ static func sack(c: CanvasItem, foot: Vector2, turn: float, wob: float, _grain: 
 	var empty := Kit.ease_io(Kit.span(torn, 4, 60))
 	var sy := SACK * (1.0 - 0.45 * empty) * (1.0 - wob * 0.8)
 	var sx := SACK * (1.0 + wob * 0.7) * (1.0 + 0.08 * empty)
-	var lean := wob * 34.0 / 66.0
+	var lean := -wob * 34.0 / 66.0
 	c.draw_set_transform_matrix(Transform2D(turn, foot) * Transform2D(Vector2(sx, 0), Vector2(lean, sy), Vector2.ZERO))
 	var tint := Color(3, 3, 3) if flash else Color.WHITE
 	if torn > 0:   # the torn drawing has its beans spilled to the right: keep the sack itself on the point
