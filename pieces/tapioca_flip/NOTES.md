@@ -86,3 +86,12 @@ itself on 24 seeds: 12 wins each side.
 
 A lower counter so the cook's chest and arms show, a short wind-up hint on the first tapioca (the pan trembles by itself
 once), a louder last five seconds, and a drawn hat with clearer browning when it lands on a head.
+
+## Third round of repairs (cards/repairs_3.md)
+
+1. The bell rings once at `s.t >= PLAY` (`s.rung`) and the tocks are counted (`s.tock`). *Proof:* 30 games with a freeze of 4 ticks forced over every second: 30 bells and 150 tocks, 5 for each game.
+2. Both sides start on the same tick.
+3. A burnt one is eaten wherever it falls, on the counter or on the head. *Proof:* 10 on the head and 10 on the counter, 20 eaten.
+
+Weak point: a burnt one that falls on the counter goes straight to his mouth; there is no drawing of him picking it up. A burnt one no longer becomes a hat.
+`check` GREEN, film looked at (one picture per second). Not played by hand, sounds not listened to.
