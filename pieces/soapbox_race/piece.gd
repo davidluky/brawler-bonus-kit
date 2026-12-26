@@ -135,8 +135,12 @@ func tick(inputs: Array) -> void:
 		s.things = s.things.filter(func(o): return o.d < keep)
 		s.coins = s.coins.filter(func(o): return o.d < keep)
 		play("horn")
-	for i in _many():
-		_drive(i, int(inputs[i]) if i < s.players else _brain(i))
+	var leads := []          # three or four: seen before anybody moves, or the last number would be pulled a little more
+	for i in s.players if s.players > 2 else 0:
+		leads.append(_lead(i))
+	for n in _many():
+		var i: int = (n + int(s.luck)) % _many()     # whose turn it is first changes with each race
+		_drive(i, int(inputs[i]) if i < s.players else _brain(i), leads[i] if s.players > 2 else _lead(i))
 	if s.players > 2:
 		_order()
 		if s.line < 0.0:
@@ -227,9 +231,8 @@ func _order() -> void:
 				k.place += 1
 		k.stop = s.line + [0.0, 590.0, 440.0, 290.0, 140.0][k.place]
 
-func _drive(i: int, input: int) -> void:
+func _drive(i: int, input: int, first: float) -> void:
 	var c: Dictionary = s.carts[i]
-	var first: float = _lead(i)
 	var pressed: int = input & ~int(c.last)
 	c.last = input
 	c.safe = maxi(c.safe - 1, 0)
@@ -260,12 +263,14 @@ func _drive(i: int, input: int) -> void:
 		c.v = maxf(c.v - (0.16 if c.brake else 0.05), goal)
 	c.d = maxf(c.d + c.v, first - (330.0 if s.players < 3 else 470.0))
 	# steering: a crouched driver sees little and turns late
+	var turn := -1 if pressed & Kit.UP else 1 if pressed & Kit.DOWN else 0
+	if busy:
+		c.queue = 0
+	elif turn != 0 and c.steer > 0:   # pressed during a change of lane: kept until the cart is free
+		c.queue = turn
 	if not busy and c.steer == 0 and (s.line < 0.0 or s.line > c.d + 420.0):
-		var to: int = c.lane
-		if pressed & Kit.UP:
-			to -= 1
-		elif pressed & Kit.DOWN:
-			to += 1
+		var to: int = c.lane + (turn if turn != 0 else int(c.get("queue", 0)))
+		c.queue = 0
 		if to != c.lane and to >= 0 and to < _lanes():
 			c.lane = to
 			c.steer = 9
