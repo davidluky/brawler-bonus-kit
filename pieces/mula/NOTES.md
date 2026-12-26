@@ -82,3 +82,12 @@ a gallop, sparks from the fire (many when angry, few when calm, since the drawn 
 ## Repairs (nice to have)
 
 - On the way back of the double gallop she crosses over to the new lane while she spins (`piece.gd` 202, with 176 to 177 and 204): `_turn_back` keeps where she was and the new lane; during the 38 ticks of warning she moves from one to the other in ticks 2 to 24 (eased). The danger is warned in the new lane from the first tick, as before. Largest change of lane in one tick during the turn, 24 fights: bots 18.0 px before, 1.2 px after; every hero leaving the lane of the gallop (100 px away): 106.3 px before, 7.2 px after. Closeup of the turn, before and after, with that change forced for the film only.
+
+## Third round of repairs (cards/repairs_3.md)
+
+1. The breath of fire fades between ticks 34 and 44 of its drawing, and then it is gone.
+2. The hooves follow the way she walks, across and in depth. *Proof:* 1565 ticks of walking only in depth in 20 bot fights; the longest time with still hooves was 37 ticks, now 2.
+3. When she turns she never gets thinner than half (the note of `cuca`).
+
+Only the pictures changed: the bot wins 12 and 17 of 24, as before. Weak point: in depth she still shows the side view of the walk.
+`check` GREEN, film looked at (one picture every 3 seconds). Not played by hand, sounds not listened to.
