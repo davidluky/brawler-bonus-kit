@@ -89,3 +89,30 @@ A tie-break kick when the score is level, and a bigger, clearer keeper.
   give the rival no points; his lead over the rival is now about the same as the other kicker's (41,600 against 40,700).
 - Side effect in the film: the bot's last kick is a slipper goal, so the match now ends 500 to 400 and shows a winner and
   the slipper falling on the loser, instead of a draw.
+
+## Second pass
+
+A player would say: **"The kicker stands in front of the goal just when I must look."**
+
+| line | before | after |
+|---|---|---|
+| 1 clear | 1 (0-1.5 s) | 2 (0 s) |
+| 2 announced | 1 (1.0 s, kicker covers the keeper) | 1 (1.0 s) |
+| 4 weight | 1 (1.9 s, 14.3 s, nothing to hit) | 1, then 2 (1.3 s, 8.3 s) |
+| 10 real things | 1 (0 s, knotted legs) | 2 (0 s) |
+| 11 the end | 1 (27-28.5 s) | 2 (27.5-29.4 s) |
+| **total** | **5** | **8, then 9** |
+
+Three changes:
+
+1. **The goal moved to the right.** The kicker comes from the left and no longer covers the keeper or the ball. The knees of the keeper bend outwards now, instead of crossing.
+2. **Something to hit.** A fishing net on two bamboo poles. A goal stops the game for a moment, pulls the net and drops into it, and the keeper sits down with his gloves on his head. A miss close to the goal hits the pole and comes back.
+3. **A bigger end.** After the first flip-flop on his head, 22 more bury the loser.
+
+The marks were given by a fresh agent (Claude) that had not worked on the piece. It got the old and the new film under neutral letters, without being told which was which. It saw pictures only: nobody has listened to the sound or played with a keyboard. After the first look (8) the kick got its own flash and stop, and misses that hit the pole; the same judge, who now knew the older films, gave 9. It also saw the ball go through the gloves of a diving keeper and still count as a goal. That is repaired: close to the line, a touch is a save. Nobody has marked the piece again since.
+
+Checked in 60 games of two automatic players: 204 goals, 225 saves, 51 misses. Before: 240, 176 and 64. So the keeper is a little stronger now; `13.0` in `_flight` and `20.0` in `_arrive` are the two numbers to turn.
+
+Tried and thrown away: a straight path of the ball. From the new spot it crossed the belly of the keeper without touching him, so it now swings wide first and passes low.
+
+Still weak: the body of the kicker gives only a small hint of the side. The net adds some lines behind the keeper.
