@@ -116,3 +116,12 @@ keeps more distance from her so the stir and the blow-up are easier to aim at.
   runs to 125 in all 8 (130 steps with the 5-tick freeze of the blast), then she roars. Filmed with both moments forced through the
   kit's stage (script outside the repository): the puddle comes 2 ticks after the frozen blow, and she sits black for the whole
   time, then roars.
+
+## Third round of repairs (cards/repairs_3.md)
+
+1. When she turns, her drawing never gets thinner than half, and it changes side in the middle. The small lizard at the end too.
+2. When a blow interrupts the stirring, her picture goes back over 8 ticks. *Proof:* 87 of these in 20 bot fights; before, each one jumped 40 px, now none moves more than 12 px in a tick.
+3. The drawing of the second paw is stretched to land on tick 46, when the red floor begins to hurt. Read from the ticks of the drawing, not measured.
+
+Only the pictures changed: the bot wins 13 and 13 of 24, as before. Weak point: a last blow while she stirs still drops the 40 px at once (seen 1 time in 20 fights).
+`check` GREEN, film looked at (one picture every 3 seconds). Not played by hand, sounds not listened to.
