@@ -609,8 +609,8 @@ func _saci(c: CanvasItem, b: Dictionary, body: float) -> void:
 	var face: float = b.dir
 	if body < 1.0:
 		face = cos(s.t * 0.9) * (0.35 + 0.65 * body)              # he spins thin into the wind
-	if absf(face) < 0.16:
-		face = 0.16 if face >= 0.0 else -0.16
+	if absf(face) < 0.5:                                         # never thinner than half: the side changes in the middle
+		face = 0.5 if face >= 0.0 else -0.5
 	var side := 1.0 if face > 0.0 else -1.0
 	var recoil: float = 0.0
 	if b.flash > 0:
