@@ -25,3 +25,10 @@ and a little taller, the two on the street a little thicker. The holes a nut ope
 ## Repairs (round 2)
 
 - Pine nuts on the lawn (`piece.gd` 37, 48): they now drop and lie on the lawn behind the fighters, y 312 to 348 when they drop, never past 352 when they bounce or fly out of a broken cone. Largest y of any nut in 60 s, five seeds: before 484.7 / 500 / 500 / 500 / 480.8, after 352.0 in all five (under 356). They are drawn behind the street mist, they start at the height of the branch, and the lawn mist opens round them as the street mist did.
+
+## Third round of repairs (cards/repairs_3.md)
+
+The branches at the top are now araucaria crowns: single stiff needles around the middle, dark below, olive in the middle, yellow green on top, with a dark mass behind them.
+
+Frame time 1.96 ms. Weak point: the crowns are cut by the top of the screen, so mostly their dark underside is seen.
+`check` GREEN, film looked at (one picture every 2 seconds). Not played by hand, sounds not listened to.
