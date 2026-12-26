@@ -203,8 +203,8 @@ func boss_tick() -> void:
 				go("turn")
 				play("huff")
 		"turn":
-			var long: int = [110, 92, 84][s.phase - 1]
-			var flip := long - 26
+			var flip := _flip()
+			var long := flip + 26
 			_body(0.0, 1.0 / 26.0, 12.0 * sin(t * 0.32), t < flip)
 			if t == flip:
 				if not _behind().is_empty():      # someone waited behind without hitting: the back dancer kicks
@@ -318,6 +318,10 @@ func _fall(b: Dictionary, t: int) -> void:
 	if t >= 136:
 		_rest()
 
+## The tick of the turn where the front comes round to the other side.
+func _flip() -> int:
+	return [84, 66, 58][s.phase - 1]
+
 func _behind() -> Dictionary:
 	var b: Dictionary = s.boss
 	for h in s.heroes:
@@ -357,6 +361,8 @@ func _choose(h: Dictionary) -> void:
 		pick = "kick"
 	if pick != "kick":
 		_face_to(1 if h.x > b.x else -1)
+	if pick == "charge" and ((730.0 - b.x) if b.dir > 0 else (b.x - 230.0)) < 150.0:   # no room to run
+		pick = "spin" if gap <= 215.0 else "mirror"
 	go(pick)
 	match pick:
 		"charge":
@@ -388,7 +394,7 @@ func boss_hurt(kind: String, damage: int, hero: Dictionary) -> int:
 	s.hit_x = b.x + (70.0 if hero.x > b.x else -70.0)
 	s.hit_z = {"punch": 122.0, "kick": 96.0, "air": 112.0}[kind]
 	s.hit_double = false
-	if b.st == "turn" and behind:
+	if b.st == "turn" and behind and b.t < _flip():
 		go("tangle")
 		play("rip")
 		play("boing")
@@ -645,8 +651,8 @@ func _ox(c: CanvasItem, b: Dictionary) -> void:
 	at.x += 9.0 * hurt * (1.0 if b.x > s.hit_x else -1.0)
 	var theta: float = p.theta
 	var face: float = s.face * cos(theta)
-	if absf(face) < 0.22:
-		face = 0.22 * (1.0 if face >= 0.0 else -1.0)
+	if absf(face) < 0.5:          # never thinner than half
+		face = 0.5 * (1.0 if face >= 0.0 else -1.0)
 	var look: float = s.head_w * (1.0 if s.face >= 0.0 else -1.0)
 	var flare: float = p.flare
 	var fh: float = p.fh
