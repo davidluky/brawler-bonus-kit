@@ -1,0 +1,66 @@
+{
+ "city": "porto_alegre",
+ "panel": 1,
+ "defects": [
+  {
+   "kind": "faded double",
+   "box": [
+    1917,
+    0,
+    255,
+    519
+   ],
+   "what": "the two panels lay half transparent and mirrored over each other (80 px each way): ghost branch in the sky, ghost foot of a lamp post, faded flowers and wall; solved back to the two clean drawings. The branch now comes out of the crown of the green tree, whose leaves close the seam; the low wall ends in a pillar"
+  },
+  {
+   "kind": "faded double",
+   "box": [
+    1924,
+    519,
+    248,
+    205
+   ],
+   "what": "the road of the two panels lay mirrored over each other; solved back to one run"
+  },
+  {
+   "kind": "wrong light",
+   "box": [
+    1782,
+    0,
+    390,
+    724
+   ],
+   "what": "everything turned grey and blue towards the seam and warm again after it; the light now changes gradually"
+  },
+  {
+   "kind": "other",
+   "box": [
+    0,
+    531,
+    2172,
+    32
+   ],
+   "what": "the tram rails began out of nothing at the end of the park; they now run along the whole street"
+  },
+  {
+   "kind": "other",
+   "box": [
+    0,
+    0,
+    2172,
+    322
+   ],
+   "what": "a regular pattern of small dots in the sky, like printed paper; only the dots are smoothed"
+  },
+  {
+   "kind": "other",
+   "box": [
+    0,
+    567,
+    2172,
+    157
+   ],
+   "what": "the same pattern of dots on the road"
+  }
+ ]
+}
