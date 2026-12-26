@@ -1,8 +1,8 @@
 extends "res://kit/piece.gd"
 ## The two beach players, drawn by code: the size and the colours of the stand-in fighter, but barefoot and with a face.
 ## A pose is a dictionary of points, x forward and y up, feet at 0.
-const SKIN := [Color("b87446"), Color("e0a478")]
-const HAIR := [Color("2a1a22"), Color("6b2f1c")]
+const SKIN := [Color("b87446"), Color("e0a478"), Color("b9774c"), Color("e3b088")]
+const HAIR := [Color("2a1a22"), Color("6b2f1c"), Color("6b3a1f"), Color("1d1a2b")]
 const SAND := Color("f2cf94")
 
 static func stand(breath := 0.0) -> Dictionary:
