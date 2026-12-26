@@ -85,3 +85,12 @@ Seats: 193 to 207 over 400 games of the bot against itself.
 
 A clearer straddle (boots in front of the flanks, knees gripping), a bigger face in the slide, a small crowd behind the
 rail that leans with the sliding rider, and a third pose for the riderless bull's back.
+
+## Third round of repairs (cards/repairs_3.md)
+
+1. Level at the bell: the bell rings, both bulls go wild and give one more turn, hard on whoever does not answer it. If nobody falls within 28 ticks, the one who answered fewer turns of the round slides off. *Proof:* 40 games of two who never lift the hat: 19 and 21 champions, no draw (also no draw with the plain bot, nor with nobody pressing).
+2. No slide of the last round is carried into the end. *Proof:* 120 games, the champion never slid down.
+
+The ending is 10 ticks shorter to make room: the longest of those games lasted 32.7 s.
+Weak points: the wild part is short, so it often ends with the slide and not with a throw. I first tried two seconds of it before the bell, but then a rider who presses nothing could win a level round by luck. Alone against the rival, somebody who presses nothing still wins about one round in four (36 of 149), as before.
+`check` GREEN, film looked at before the last change of numbers. Not played by hand, sounds not listened to.
