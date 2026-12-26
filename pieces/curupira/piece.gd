@@ -549,8 +549,8 @@ func _boss(c: CanvasItem, b: Dictionary) -> void:
 	var face: float = b.dir if s.over != "" else s.face
 	if b.st == "vanish" and alpha < 1.0:
 		face *= cos(t * 0.7)                                  # he spins into the leaves
-	if absf(face) < 0.25:
-		face = 0.25 if face >= 0.0 else -0.25
+	if absf(face) < 0.5:                                       # never thinner than half: the side changes in the middle
+		face = 0.5 if face >= 0.0 else -0.5
 	var side := 1.0 if face > 0.0 else -1.0
 	var down: bool = b.st == "flat" or b.st == "defeat"
 	var z: float = 0.0 if down else b.z                      # the fall is inside the drawing
