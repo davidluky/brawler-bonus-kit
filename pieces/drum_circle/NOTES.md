@@ -103,3 +103,25 @@ Three changes:
 The marks were given by a fresh agent (Claude) that had not worked on the piece. It got the old and the new film under neutral letters, without being told which was which. It saw pictures only: nobody has listened to the sound or played with a keyboard. After these marks the children were made a little taller.
 
 Still weak: the public are still simple tube figures. In the last turn two long boards fill the upper part of the picture and cover the hands of a jumping drummer (21 s).
+
+## Three and four
+
+**A half circle:** two drummers in front, the others behind them and nearer to the middle, each with his two drums. The pandeiro and the
+board go round from the left to the right: one invents, the next one answers and adds a beat.
+
+- **Three:** the same six turns, two to seven beats, so everybody plays two of them. **Four:** eight turns with 2, 3, 4, 4, 5, 5, 6 and 7
+  beats, so here too everybody plays two; where the number does not grow there is no star, the phrase is only repeated. The first round of
+  the board always shows what to play, for each one.
+- **At the end all play together** from one board in the middle, for everybody the same.
+- A mistake makes all the others laugh. Whoever waits may drum along softly; the longest wait is three turns, 9.6 s.
+- **The end.** The best one dances on his fat drum, everybody else has a foot through his.
+- **Fair.** The order turns with each game, and each turn is worth the same, however long. **Wins by place**, games of the bot, a tie counts
+  for all: three 7, 6, 11 in `check` and 30, 35, 16 in 80 others; four 5, 6, 9, 5 in `check` and 22, 18, 19, 21 in 80 others.
+- **Length.** 24.3 s with three, 30.2 s with four.
+- **One and two did not change.** Twelve games each with one and with two, compared tick by tick with the piece of the second pass:
+  identical.
+
+This branch stands on `piece/drum_circle-second-pass` (the board). If that one is merged first, only the part for three and four is left here.
+
+Weak points: with four the fat drums of the two behind nearly touch. The points of a whole game lie close together, so one missed beat often
+decides. 9.6 s of waiting is near the limit of the card. Watched on film, the sound was not judged by ear.
