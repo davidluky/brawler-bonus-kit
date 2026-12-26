@@ -67,6 +67,10 @@ intro, roam, lunge, stun, out, sweep, embers, ring, glare, eight, hurt, phase, d
   eight begins to hurt, at most 0 px (before: up to 36 px, the danger leaping there in one tick); largest step of the danger in
   one tick 13.7 px (before 35.8). In 66 eights of 48 bot fights: 0 px (before up to 8 px). `check` GREEN: the bot wins 62 % alone, 67 % in pairs.
 
+## Repairs (nice to have)
+
+- The fire of the body behind the neck burns low while the body cannot hurt, and in full only in the sweep, the one attack where the body itself is the danger (new `_harm()` next to `_light`, used once in `_body` for the licks of joints 6 and after): flames 60 % as long outside the sweep, rising to 100 % in the first 20 ticks of the wall and falling back in the 20 ticks after its danger ends (tick 165). Head, neck, skin, eyes and the glow on the floor are unchanged, so the stun (skin grey, eyes blinking, chin down) still reads as the weak moment. Proof: one picture, roaming and the wall side by side, before and after (sweep forced as the first attack for that film only).
+
 ## The shared drawings (boss_art_boitata)
 
 Only the pictures changed: `moves()`, the strikes and their ticks, life, weakness, states, positions and the bot are as before.
