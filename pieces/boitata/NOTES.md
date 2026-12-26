@@ -126,3 +126,14 @@ Still by code: the joints in those attacks, the beam, the pillar, the light on t
 
 - glare: for now `embers` held on tick 24.
 - sweep, ring, eight: the joints, as the card asks.
+
+## Third round of repairs (cards/repairs_3.md)
+
+1. After a lunge the body pulls itself up to the head in 28 ticks, and slithers the last 110 px home in 20 more.
+2. The teeth travel with the danger: each picture of the lunge is shown when the danger gets there, and stretched to it (0.6 to 1.12 of its width). Looked at in single pictures.
+3. The head of the chain has the narrow white eye under a burning brow, an orange lip, and plates on the skin like those of the drawings.
+4. The chain comes out of the fire joint by joint, only as much of it as the head has travelled.
+
+Only the pictures changed: the bot wins 16 and 16 of 24, as before.
+Weak points: for the 20 ticks of the way home the head you see is up to 110 px behind the box that takes the blows. In the sweep the plates sit in a line down the middle. The chain is still simpler than the drawings.
+`check` GREEN, film looked at (one picture every 3 seconds). Not played by hand, sounds not listened to.
