@@ -1,8 +1,10 @@
 extends "res://kit/piece.gd"
 ## DRUM CIRCLE. Two drummers face to face, a phrase that grows by one beat at every answer. A party game for two.
 ## Punch = the hand on the tall drum. Kick = the foot on the fat drum. Jump = both hands, and the drummer flies off the skins.
-## A pandeiro (a small tambourine) bounces over whoever must play: each time it touches down, a beat is due.
-## It says when, never what: what to play was heard, and seen on the other body, a moment ago.
+## A pandeiro (a small tambourine) hops from peg to peg over whoever must play: each time it touches down, a beat is due.
+## A wooden board hangs over whoever plays, one peg for each beat: a hand, a foot, or an arrow up for the jump with both hands. In the first two answers the
+## pegs show what to play; from the third on they hang with their back to the front and turn round when they are struck:
+## then it must be remembered. The last peg is a star: anything goes.
 ##
 ## Storyboard
 ##  0 s    the pandeiro is thrown to one drummer, chosen by lot. He invents two beats: the drum he strikes flares in its colour.
@@ -20,8 +22,16 @@ const LAST := 6           # the turn in which both play
 const ENDING := 170
 const KIND := 5           # ticks of tolerance to each side
 const FAR := 10           # up to here the press belongs to the beat, but it is a mistake
+const PLACES := [452.0, 512.0, 92.0, 872.0, 36.0, 928.0, 566.0, 146.0, 396.0]     # small groups, with the market in between
+const SIZES := [1.0, 0.76, 0.96, 1.04, 0.74, 0.9, 1.02, 0.78, 0.92]              # grown-ups and children
+const BOARD_Y := 158.0
 const FLOOR := 440.0
 const HOME := [226.0, 734.0]
+## Three and four: a half circle, two in front and the others behind them, nearer to the middle.
+const HOME_3 := [118.0, 398.0, 842.0]
+const HOME_4 := [96.0, 300.0, 660.0, 864.0]
+const BEHIND := 396.0
+const BEATS_4 := [2, 3, 4, 4, 5, 5, 6, 7]     # four friends: eight turns, everybody plays two of them
 const TALL_AT := 66.0     # drums, px in front of the drummer
 const FAT_AT := 128.0
 const COLOURS := [Color("ffcf3f"), Color("ff5a4f"), Color("5fe0d0")]
@@ -30,7 +40,7 @@ const CLOTHES := [Color("fdf3dc"), Color("e8383f"), Color("2f8fd0"), Color("f2a0
 const SKINS := [Color("6f4127"), Color("8a5230"), Color("a86b42"), Color("5a3320")]
 
 func info() -> Dictionary:
-	return {"kind": "bonus", "title": "Drum circle", "city": "salvador", "seconds": 22}
+	return {"kind": "bonus", "title": "Drum circle", "city": "salvador", "seconds": 22, "players": 4}
 
 func start() -> void:
 	s.turn = 0
@@ -50,7 +60,11 @@ func start() -> void:
 	for i in 4:
 		_join(true)
 	s.men = []
-	for i in 2:
+	s.best = []
+	s.luck = 0
+	if s.players > 2:
+		s.luck = rand_int(0, 9999)
+	for i in maxi(s.players, 2):
 		s.men.append({"slot": i, "act": -1, "at": 99, "next": 0, "good": 0, "last": 0, "shy": 0, "laugh": 0, "skin": [0.0, 0.0], "lit": [0.0, 0.0]})
 
 func finished() -> bool:
@@ -58,14 +72,31 @@ func finished() -> bool:
 
 func _join(already: bool) -> void:
 	var n: int = s.crowd.size()
-	if n >= 14:
+	if n >= PLACES.size():
 		return
-	var place := 480.0 + (float((n + 1) / 2) * 62.0 + 8.0) * (1.0 if n % 2 == 0 else -1.0)
+	var place: float = PLACES[n]
 	var edge := -50.0 if place < 480.0 else 1010.0
-	s.crowd.append({"x": place if already else edge, "to": place, "look": rand_int(0, 999), "back": float(n % 3) * 7.0})
+	s.crowd.append({"x": place if already else edge, "to": place, "look": rand_int(0, 999), "way": n % 4, "size": SIZES[n], "back": float((n * 2) % 3) * 7.0})
+
+func _seat(i: int) -> int:           # the place in the half circle, from left to right; the pandeiro goes round in this order
+	return i if s.players < 3 else (i + int(s.luck)) % int(s.players)
+
+func _home(i: int) -> float:
+	return HOME[i] if s.players < 3 else HOME_3[_seat(i)] if s.players == 3 else HOME_4[_seat(i)]
+
+func _way(i: int) -> float:
+	return 1.0 if _home(i) < 480.0 else -1.0
+
+func _floor(i: int) -> float:
+	return FLOOR if s.players < 3 or absf(_home(i) - 480.0) > 300.0 else BEHIND
+
+func _last() -> int:
+	return LAST if s.players < 4 else BEATS_4.size()
 
 func _notes() -> int:
-	return s.turn + 2 if s.turn < LAST else s.phrase.size()
+	if s.players == 4 and s.turn < _last():
+		return BEATS_4[s.turn]
+	return s.turn + 2 if s.turn < _last() else s.phrase.size()
 
 func _when(j: int) -> int:
 	var at := LEAD
@@ -74,6 +105,8 @@ func _when(j: int) -> int:
 	return at
 
 func _plays(i: int) -> bool:
+	if s.players > 2:
+		return s.over < 0 and (s.turn == _last() or (int(s.turn) + int(s.first)) % int(s.players) == _seat(i))
 	return s.over < 0 and (s.turn == LAST or (s.turn + s.first) % 2 == i)
 
 func _open(j: int) -> bool:     # a beat that may be anything
@@ -105,7 +138,7 @@ func tick(inputs: Array) -> void:
 		play("toss")
 	if s.tt == LEAD - 33 or s.tt == LEAD - 11:
 		play("stick")
-	for i in 2:
+	for i in s.men.size():
 		var b: int = inputs[i] if i < s.players else _brain(i, 9.0, 0.10)
 		_hands(i, b)
 	if s.tt >= _when(_notes() - 1) + REST:
@@ -114,7 +147,7 @@ func tick(inputs: Array) -> void:
 		for m in s.men:
 			m.next = 0
 			m.good = 0
-		if s.turn > LAST:
+		if s.turn > _last():
 			_finish()
 
 func _hands(i: int, b: int) -> void:
@@ -182,24 +215,33 @@ func _points(i: int, n: int) -> void:
 		s.rival += n
 
 func _drum_x(i: int, k: int) -> float:
-	return HOME[i] + (1.0 if i == 0 else -1.0) * (TALL_AT if k == 0 else FAT_AT)
+	return _home(i) + _way(i) * (TALL_AT if k == 0 else FAT_AT)
 
 func _spark(i: int, k: int, c: int, exact: bool) -> void:
-	s.sparks.append({"x": _drum_x(i, k), "y": FLOOR - (100.0 if k == 0 else 68.0), "t": 0, "c": c, "big": exact})
+	s.sparks.append({"x": _drum_x(i, k), "y": _floor(i) - (100.0 if k == 0 else 68.0), "t": 0, "c": c, "big": exact})
 
 func _shame(i: int, k: int) -> void:
 	var m: Dictionary = s.men[i]
 	play("rude")
 	m.shy = 62
-	s.men[1 - i].laugh = 54
+	for other in s.men:
+		if other != m and other.shy == 0:
+			other.laugh = 54
 	for n in 5:
-		s.puffs.append({"x": _drum_x(i, k) + rand_float(-10, 10), "y": FLOOR - 70.0, "t": -n * 3, "vx": rand_float(-0.7, 0.7), "r": rand_float(9, 17)})
+		s.puffs.append({"x": _drum_x(i, k) + rand_float(-10, 10), "y": _floor(i) - 70.0, "t": -n * 3, "vx": rand_float(-0.7, 0.7), "r": rand_float(9, 17)})
 
 func _finish() -> void:
 	s.over = 0
 	var a: int = s.score[0]
 	var b: int = s.score[1] if s.players > 1 else s.rival
 	s.winner = 0 if a > b else 1 if b > a else -1
+	if s.players > 2:
+		s.winner = -2
+		for i in s.players:
+			if s.score[i] == s.score.max():
+				s.best.append(i)
+			else:
+				s.men[i].skin[1] = 1.0
 	play("crack")
 	play("ole")
 	s.leap = 0
@@ -219,13 +261,15 @@ func _party() -> void:
 		s.clap = 0
 	if o < 140 and o % 44 == 0:
 		s.leap = 0
-		for i in 2:
+		for i in s.men.size():
 			if _dances(i):
 				s.men[i].skin[1] = 1.0
 	if o == 66 or o == 132:
 		play("ole")
 
 func _dances(i: int) -> bool:    # up on the fat drum at the end: the winner, or both after a draw
+	if s.players > 2:
+		return s.over >= 0 and i in s.best
 	return s.over >= 0 and (s.winner < 0 or i == s.winner)
 
 # ---------------------------------------------------------------- the simple player
@@ -255,12 +299,24 @@ func draw(c: CanvasItem) -> void:
 		for p in s.crowd:
 			if int(p.back / 7.0) == back:
 				_person(c, p)
-	for i in 2:
+	var order := range(s.men.size())
+	if s.players > 2:
+		order.sort_custom(func(a, b): return _floor(a) < _floor(b) or _floor(a) == _floor(b) and a < b)
+	for i: int in order:
 		_spot(c, i)
-	for i in 2:
+	for i: int in order:
 		_man(c, i)
-	for i in 2:
+	var boards := 0
+	for i: int in order:
+		if s.players > 2 and s.turn == _last() and boards > 0:       # all together: one board in the middle for everybody
+			break
+		boards += 1
+		_board(c, i)
 		_pandeiro(c, i)
+	if s.players > 2 and s.t < 100:
+		for i in s.players:
+			var tip := Vector2(_home(i) + 9.0 * _way(i), _floor(i) - 194.0 - 5.0 * absf(sin(s.t * 0.12)))
+			Kit.shape(c, PackedVector2Array([tip, tip + Vector2(-12, -18), tip + Vector2(12, -18)]), Hero.CLOTH[i])
 	for one in s.sparks:
 		Kit.burst(c, Vector2(one.x, one.y), one.t, 52.0 if one.big else 34.0, COLOURS[one.c], int(one.x))
 	for one in s.puffs:
@@ -275,9 +331,9 @@ func draw(c: CanvasItem) -> void:
 func _spot(c: CanvasItem, i: int) -> void:   # warm light on the stones under whoever plays
 	if not _plays(i):
 		return
-	var way := 1.0 if i == 0 else -1.0
+	var way := _way(i)
 	var a: float = 0.34 * Kit.ease_io(Kit.span(s.tt, 0, 20))
-	c.draw_set_transform(Vector2(HOME[i] + 50 * way, FLOOR + 6), 0.0, Vector2(1, 0.24))
+	c.draw_set_transform(Vector2(_home(i) + 50 * way, _floor(i) + 6), 0.0, Vector2(1, 0.24))
 	c.draw_circle(Vector2.ZERO, 172, Color(1, 0.88, 0.45, a * 0.6))
 	c.draw_circle(Vector2.ZERO, 140, Color(1, 0.93, 0.6, a))
 	c.draw_set_transform(Vector2.ZERO)
@@ -291,8 +347,9 @@ func _person(c: CanvasItem, p: Dictionary) -> void:
 	var bob := 3.0 * sin(s.t * TAU / 44.0 + look)
 	var feet := Vector2(p.x, 366.0 + p.back)
 	Kit.shadow(c, feet, 46, hop)
-	var size := 0.86 + 0.16 * Kit.noise(look)
-	c.draw_set_transform(feet + Vector2(0, -hop), 0.02 * bob, Vector2(size, size))
+	var size: float = p.size
+	var way: int = p.way
+	c.draw_set_transform(feet + Vector2(4.0 * bob if way == 3 else 0.0, -hop), 0.02 * bob * (2.2 if way == 3 else 1.0), Vector2(size, size))
 	var cloth: Color = CLOTHES[look % 6]
 	var skin: Color = SKINS[(look / 6) % 4]
 	var kind := look % 3
@@ -307,6 +364,12 @@ func _person(c: CanvasItem, p: Dictionary) -> void:
 	var up := Kit.swell(Kit.span(s.leap - late, 0, 40))
 	for side in [-1.0, 1.0]:
 		var rest := Vector2(side * 21, -66 + bob * 0.5)      # hands loose at the hips, so a clap is a real movement
+		if way == 1 and side > 0.0:          # waves to the drummers
+			rest = Vector2(26 + 9.0 * sin(s.t * 0.2 + look), -158)
+		elif way == 2:                       # hands folded before the belly
+			rest = Vector2(side * 5, -82 + bob * 0.4)
+		elif way == 3:                       # dances on the spot
+			rest = Vector2(side * 27, -108 + side * bob * 5.0)
 		var hand := rest.lerp(Vector2(side * 6, -94), clap).lerp(Vector2(side * 25, -168), up)
 		var elbow := Kit.joint(Vector2(side * 14, -108), hand, 24, 24, side)
 		Kit.limb(c, Vector2(side * 14, -108), elbow, 6, 5, skin, 2.0)
@@ -327,36 +390,47 @@ func _person(c: CanvasItem, p: Dictionary) -> void:
 
 ## A drum: mouth at the top. sink 0..1 presses the skin down, then it springs over the rim.
 func _drum(c: CanvasItem, at: Vector2, high: float, top: float, foot: float, col: Color, sink: float, lit: float, glow: Color, t: float, hole := false) -> void:
-	var squash := 1.0 - 0.07 * sink
-	var h := high * squash
+	# a blow presses the whole drum down and tips it away; then it springs up over its height, off the ground
+	var spring := sink if t < 3.0 or t > 23.0 else sink - 0.5 * sin((t - 3.0) * 0.45) * exp(-(t - 3.0) * 0.1)
+	var tall := top < 30.0
+	var give := spring * (0.3 if tall else 0.42)
+	var hop := maxf(-spring, 0.0) * 40.0
+	var lean := (0.22 if at.x < 480.0 else -0.22) * spring * (1.0 if tall else 0.6)
+	if hole:
+		give = 0.0
+		hop = 0.0
+		lean = 0.0
+	var base := Transform2D(lean, Vector2(1.0 + 0.6 * give, 1.0 - give), 0.0, at - Vector2(0, hop))
 	# the shared drawings: the tall one is hand_drum, the fat one drum, and drum_struck while the skin is pressed.
 	# Their skin sits where the old mouth was; the light and the rings that say when to hit stay by code, on that skin.
-	var tall := top < 30.0
 	var sx := (2.0 * top + 2.0) / 52.0 if tall else (2.0 * top + 6.0) / 79.0
-	var sy := 1.1 * squash if tall else 0.95 * squash
+	var sy := 1.1 if tall else 0.95
 	var skin_up := 82.0 if tall else 64.0
 	var name := "hand_drum" if tall else ("drum_struck" if sink > 0.25 and not hole else "drum")
 	if name == "drum_struck":
 		skin_up = 67.0
-	var tint := Color(1.0 + 0.25 * lit, 1.0 + 0.2 * lit, 1.0) if not hole else Color.WHITE
-	c.draw_set_transform(at + Vector2(0, -h + skin_up * sy), 0.0, Vector2(sx, sy))
+	var tint := Color(1.0 + 0.5 * lit, 1.0 + 0.4 * lit, 1.0 + 0.1 * lit) if not hole else Color.WHITE
+	c.draw_set_transform_matrix(base * Transform2D(0.0, Vector2(sx, sy), 0.0, Vector2(0, -high + skin_up * sy)))
 	Kit.Art.put(c, "party", name, Vector2.ZERO, tint)
-	c.draw_set_transform(at + Vector2(0, -h), 0.0, Vector2(1, 0.3))
+	c.draw_set_transform_matrix(base * Transform2D(0.0, Vector2(1, 0.3), 0.0, Vector2(0, -high)))
 	c.draw_circle(Vector2.ZERO, top - 3, Color("f3e3c0").lerp(glow, lit))
 	if hole:
 		c.draw_circle(Vector2.ZERO, top * 0.68, Kit.INK)
-	c.draw_set_transform(Vector2.ZERO)
-	if sink > 0.04 and not hole:   # rings run over the skin
-		var wave := sin(t * 1.5) * sink
-		c.draw_set_transform(at + Vector2(0, -h + 6.0 * sink), 0.0, Vector2(1, 0.3 + 0.12 * wave))
-		c.draw_circle(Vector2.ZERO, top * 0.72, Color("c9a877").lerp(glow, 0.5 * lit))
+	elif sink > 0.04:   # the skin sinks and rings run over it
+		c.draw_circle(Vector2(0, 14.0 * sink), top * 0.78, Color("a9824f").lerp(glow, 0.5 * lit))
 		c.draw_arc(Vector2.ZERO, top * (0.9 - 0.55 * sink), 0, TAU, 20, Color(1, 1, 1, 0.8 * sink), 4)
-		c.draw_set_transform(Vector2.ZERO)
+	c.draw_set_transform(Vector2.ZERO)
+	if not hole and t < 14.0 and lit > 0.3:      # dust jumps from the stones
+		var u := t / 14.0
+		for side in [-1.0, 1.0]:
+			for k in 2:
+				c.draw_circle(at + Vector2(side * (foot + 6 + (26 + 14 * k) * Kit.ease_out(u)), -3 - 9 * k * u), 6.0 + 4.0 * u, Color(0.95, 0.8, 0.65, 0.75 * (1.0 - u)))
 
 func _man(c: CanvasItem, i: int) -> void:
 	var m: Dictionary = s.men[i]
-	var way := 1.0 if i == 0 else -1.0
-	var x: float = HOME[i]
+	var way := _way(i)
+	var x: float = _home(i)
+	var ground := _floor(i)
 	var at: float = m.at
 	var act: int = m.act if at < 24 else -1
 	var z := 0.0
@@ -431,19 +505,19 @@ func _man(c: CanvasItem, i: int) -> void:
 			stuck = s.over > 8
 			fa = Vector2(18, 7).lerp(Vector2(44, 34), u)
 			z = 20.0 * hop * u
-			move_x = way * (sin(s.over * 0.045) * 34.0) * u
+			move_x = way * (sin(s.over * 0.045) * (34.0 if s.players < 3 else 16.0)) * u
 			var flap := sin(s.over * 0.5) * 24.0 * u
 			hip = hip.lerp(Vector2(-8, 82), u)
 			chest = chest.lerp(Vector2(-18, 126), u)
 			head = head.lerp(Vector2(-18, 156), u)
 			ha = ha.lerp(Vector2(40, 140 + flap), u)
 			hb = hb.lerp(Vector2(-66, 140 - flap), u)
-	var foot := Vector2(x + move_x, FLOOR)
-	var tall := Vector2(x + TALL_AT * way, FLOOR + 2)
-	var fat := Vector2(x + FAT_AT * way, FLOOR + 8)
+	var foot := Vector2(x + move_x, ground)
+	var tall := Vector2(x + TALL_AT * way, ground + 2)
+	var fat := Vector2(x + FAT_AT * way, ground + 8)
 	Kit.shadow(c, foot, 84, z)
 	Kit.shadow(c, tall, 74)
-	var wood: Color = Color("1f9c8d") if i == 0 else Color("d9692a")
+	var wood: Color = [Color("1f9c8d"), Color("d9692a"), Color("8a5cc9"), Color("c9a23a")][_seat(i)]
 	var on_top: bool = _dances(i)
 	if on_top:
 		Kit.shadow(c, fat, 116)
@@ -455,7 +529,7 @@ func _man(c: CanvasItem, i: int) -> void:
 	var glow: Color = COLOURS[act] if act >= 0 else COLOURS[0]
 	if stuck:
 		var held := foot + Vector2(fa.x * way, -z - fa.y + 46)
-		Kit.shadow(c, Vector2(held.x, FLOOR + 8), 110, z + 10)
+		Kit.shadow(c, Vector2(held.x, ground + 8), 110, z + 10)
 		_drum(c, tall + Vector2(26 * way, 0), 98, 25, 17, wood, 0.0, 0.0, glow, at)
 		_drum(c, held, 66, 44, 36, wood.darkened(0.12), 0.0, 0.0, glow, at, true)
 		Kit.limb(c, foot + Vector2(fa.x * 0.8 * way, -z - fa.y - 40), held + Vector2(0, -62), 13, 12, Hero.CLOTH[i].darkened(0.35), 0.0)
@@ -465,8 +539,8 @@ func _man(c: CanvasItem, i: int) -> void:
 			Kit.shape(c, PackedVector2Array([edge + Vector2(-7, 0), edge + Vector2(7, 0), edge + Vector2(cos(a) * 10, -15)]), Color("f3e3c0"), 2.0)
 		return
 	Kit.shadow(c, fat, 116)
-	_drum(c, tall, 98, 25, 17, wood, m.skin[0], m.lit[0], glow, at)
-	_drum(c, fat, 66, 44, 36, wood.darkened(0.12), m.skin[1], m.lit[1], glow, at)
+	_drum(c, tall, 98, 25, 17, wood, m.skin[0], m.lit[0], glow, at if act != 1 else 99.0)
+	_drum(c, fat, 66, 44, 36, wood.darkened(0.12), m.skin[1], m.lit[1], glow, at if act != 0 else 99.0)
 	if act >= 0 and at < 12:   # the hand or the shoe lies on top of the skin
 		var o := foot + Vector2(0, -z)
 		if act != 1:
@@ -535,20 +609,94 @@ func _two(c: CanvasItem, part: Array) -> void:
 	Kit.limb(c, a, mid, thick, thick - 2.0, part[5])
 	Kit.limb(c, mid, b, thick - 2.0, thick - 4.0, part[5])
 
-## The pandeiro: thrown over at the start of a turn, then one bounce for each beat.
+func _board_x(i: int) -> float:
+	if s.players > 2:
+		var half := _notes() * 24.0 + 20.0
+		return 480.0 if s.turn == _last() else clampf(_home(i) + 64.0 * _way(i), half, 960.0 - half)
+	return 250.0 if i == 0 else 710.0
+
+func _peg_x(i: int, j: int) -> float:
+	return _board_x(i) + (j - (_notes() - 1) * 0.5) * 48.0
+
+## The board over the player: one peg for each beat. It drops in on two ropes, and shakes when a beat is right.
+func _board(c: CanvasItem, i: int) -> void:
+	if not _plays(i):
+		return
+	var m: Dictionary = s.men[i]
+	var n := _notes()
+	var half := n * 24.0 + 14.0
+	var drop := -230.0 * (1.0 - Kit.overshoot(Kit.span(s.tt, 0, 16)))
+	var knock := 5.0 * exp(-float(m.at) * 0.3) * float(m.lit[0] + m.lit[1] > 0.4)
+	var mid := Vector2(_board_x(i), BOARD_Y + drop + knock)
+	for side in [-1.0, 1.0]:
+		c.draw_line(mid + Vector2(side * (half - 12), -28), Vector2(mid.x + side * (half - 12), -10), Kit.INK, 6)
+		c.draw_line(mid + Vector2(side * (half - 12), -28), Vector2(mid.x + side * (half - 12), -10), Color("e9c777"), 2.5)
+	Kit.box(c, Rect2(mid.x - half, mid.y - 30, half * 2.0, 60), Color("3a2030"), 4.0)
+	c.draw_rect(Rect2(mid.x - half + 4, mid.y - 26, half * 2.0 - 8, 4), Color("6a4152"))
+	c.draw_rect(Rect2(mid.x - half + 4, mid.y + 22, half * 2.0 - 8, 4), Hero.CLOTH[i] if s.players < 3 or s.turn < _last() else Color("ffcf3f"))
+	for j in n:
+		var at := Vector2(_peg_x(i, j), mid.y)
+		var done: bool = j < m.next if s.players < 3 or s.turn < _last() else s.tt > _when(j) + KIND
+		var known: bool = j < s.phrase.size()
+		var show: bool = known and (done or s.turn < maxi(s.players, 3))
+		var due := _when(j) - int(s.tt)
+		if (j == m.next or s.players > 2 and not done) and due > -KIND and due < 26:                 # a ring closes on the peg that is due
+			c.draw_arc(at, 23.0 + 0.9 * maxf(due, 0.0), 0, TAU, 24, Color.WHITE, 4)
+		var size := 1.0
+		if done and j == m.next - 1 and (s.players < 3 or s.turn < _last()):
+			size += 0.4 * Kit.swell(Kit.span(m.at, 0, 10))
+		_peg(c, at, int(s.phrase[j]) if show else -1, size, not known, done)
+
+## 0 a hand, 1 a foot, 2 up in the air with both hands; -1 the back of the peg, or a star when anything goes.
+func _peg(c: CanvasItem, at: Vector2, what: int, size: float, star: bool, done: bool) -> void:
+	c.draw_set_transform(at, 0.0, Vector2(size, size))
+	var tone: Color = COLOURS[what] if what >= 0 else Color("a56a3e")
+	if what >= 0 and not done:
+		tone = tone.darkened(0.12)
+	Kit.disc(c, Vector2.ZERO, 19, tone, 3.0)
+	c.draw_circle(Vector2(-5, -8), 5, Color(1, 1, 1, 0.3))
+	if star:
+		var points := PackedVector2Array()
+		for k in 10:
+			points.append(Vector2.from_angle(-PI * 0.5 + k * PI / 5.0) * (13.0 if k % 2 == 0 else 5.5))
+		Kit.shape(c, points, Color("fff3cf"), 2.0)
+	elif what == 0:
+		_hand(c, Vector2(0, 1), 1.0)
+	elif what == 1:
+		_foot(c, Vector2(0, 1), 1.0)
+	elif what == 2:
+		for k in 2:                    # up! two arrow heads
+			var y := -7.0 + 9.0 * k
+			c.draw_polyline(PackedVector2Array([Vector2(-10, y + 7), Vector2(0, y - 3), Vector2(10, y + 7)]), Kit.INK, 5.5)
+	c.draw_set_transform(Vector2.ZERO)
+
+func _hand(c: CanvasItem, o: Vector2, k: float) -> void:
+	c.draw_circle(o + Vector2(0, 4) * k, 7.0 * k, Kit.INK)
+	for q in 4:
+		c.draw_line(o + Vector2(-5.0 + 3.4 * q, 2) * k, o + Vector2(-7.0 + 4.6 * q, -10.0 + 2.0 * absf(q - 1.5)) * k, Kit.INK, 3.4 * k)
+	c.draw_line(o + Vector2(5, 5) * k, o + Vector2(12, 0) * k, Kit.INK, 3.6 * k)
+
+func _foot(c: CanvasItem, o: Vector2, k: float) -> void:        # a shoe from the side
+	c.draw_colored_polygon(PackedVector2Array([o + Vector2(-9, -11) * k, o + Vector2(0, -11) * k, o + Vector2(1, -2) * k, o + Vector2(11, 2) * k, o + Vector2(12, 8) * k, o + Vector2(-9, 8) * k]), Kit.INK)
+
+## The pandeiro: thrown over at the start of a turn, then one hop from peg to peg for each beat.
 func _pandeiro(c: CanvasItem, i: int) -> void:
 	if not _plays(i):
 		return
-	var low := 292.0
-	var x := (_drum_x(i, 0) + _drum_x(i, 1)) * 0.5
+	var low := BOARD_Y - 50.0
 	var n := _notes()
-	var at := Vector2(x, low)
+	var at := Vector2(_peg_x(i, 0), low)
 	var spin: float = s.tt * 0.22
 	var touch := 0.0
 	if s.tt <= LEAD:
 		var u: float = s.tt / float(LEAD)
-		var from := Vector2((_drum_x(1 - i, 0) + _drum_x(1 - i, 1)) * 0.5, low) if s.turn > 0 and s.turn < LAST else Vector2(480, 150)
-		at = from.lerp(Vector2(x, low), u) + Vector2(0, -150.0 * 4.0 * u * (1.0 - u))
+		var before := 1 - i
+		if s.players > 2:
+			for k in s.players:
+				if _seat(k) == posmod(_seat(i) - 1, s.players):
+					before = k
+		var from := Vector2(_board_x(before), low) if s.turn > 0 and s.turn < _last() else Vector2(480, 150)
+		at = from.lerp(at, u) + Vector2(0, -70.0 * 4.0 * u * (1.0 - u))
 	else:
 		for j in n:
 			var t0 := _when(j)
@@ -556,15 +704,14 @@ func _pandeiro(c: CanvasItem, i: int) -> void:
 			if s.tt >= t0 and (j == n - 1 or s.tt < _when(j + 1)):
 				var u: float = (s.tt - t0) / gap
 				if j == n - 1:
-					at.y = low - 120.0 * Kit.ease_out(Kit.span(u, 0.0, 1.0))
+					at = Vector2(_peg_x(i, j), low - 150.0 * Kit.ease_out(Kit.span(u, 0.0, 1.0)))
 				else:
-					at.y = low - (34.0 + gap * 1.5) * 4.0 * u * (1.0 - u)
+					at = Vector2(lerpf(_peg_x(i, j), _peg_x(i, j + 1), u), low - (22.0 + gap) * 4.0 * u * (1.0 - u))
 				touch = 1.0 - Kit.span(s.tt - t0, 0, 7)
-	c.draw_line(Vector2(x - 26, low + 19), Vector2(x + 26, low + 19), Color(1, 0.95, 0.6, 0.35 + 0.65 * touch), 4 + 3 * touch)
-	var flat := 0.62 + 0.2 * sin(spin)
+	var flat := 0.72 + 0.2 * sin(spin)
 	c.draw_set_transform(at, 0.25 * sin(spin * 0.7), Vector2(1.0 + 0.25 * touch, flat * (1.0 - 0.3 * touch)))
-	c.draw_circle(Vector2.ZERO, 23, Kit.INK)
-	c.draw_circle(Vector2.ZERO, 20, Color("e8383f"))
+	c.draw_circle(Vector2.ZERO, 25, Kit.INK)
+	c.draw_circle(Vector2.ZERO, 21, Color("e8383f"))
 	c.draw_circle(Vector2.ZERO, 15, Color("fff3cf").lerp(Color("ffcf3f"), touch))
 	for k in 6:
 		var a := TAU * k / 6.0 + spin
