@@ -69,3 +69,12 @@ half of the street.
 - Thin out the last gust a little, or dim pieces far from the fighters, for line 3.
 - Judge the sounds by ear and play it by hand: it was tested with the bot, the check and the pictures only.
 - The idle player catches what falls on them (1200 against the bot's 4200 in the check): standing still never wins, but it is not zero.
+
+## Third round of repairs (cards/repairs_3.md)
+
+1. The bell, the cheer and the end of the ghost ask for `s.t >= PLAY` once (`s.rung`); the sound before each gust is counted the same way. *Proof:* 10 of 10 games with a freeze forced on the last two ticks.
+2. The mate of a sock is looked for when the sock lands. *Proof:* two socks caught 0 to 14 ticks apart made a pair 20 times out of 20.
+3. The nearest one takes the piece; on a tie they take turns (`s.lead`). *Proof:* 6 ties and 4 pieces nearer to player 2 gave 3 and 7.
+
+Weak point: a second sock caught while the first still flies is drawn flying to the top of the pile, not to its mate; the pair shows when it lands.
+`check` GREEN, film looked at (one picture per second). Not played by hand, sounds not listened to.
