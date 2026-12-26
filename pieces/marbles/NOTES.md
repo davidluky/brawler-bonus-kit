@@ -84,3 +84,13 @@ about 4 to 5 marbles out per kid, and the laugh with both kids out about once in
 
 Drawn kids from the artist, one pose kneeling from behind for shots aimed up the ring; the camera pushing in a little at the
 meet; a little scratch sound as the shooter rolls; the heaps glittering at the end as the winner's bag fills.
+
+## Third round of repairs (cards/repairs_3.md)
+
+1. A marble that is out and reaches the grass stops there; nothing bounces back into the ring. *Proof:* 40 games, no marble that was out seen inside again.
+2. When both shooters push the same marble in the same step they take turns (`s.lead`, drawn by lot at the start). *Proof:* 10 such steps, shared 5 and 5.
+3. Falling marbles go on falling while they aim. *Proof:* 40 games, none in the air after 60 ticks of aiming.
+4. The double round is decided once: the first round that would end after `PLAY_END` is double, and the game ends after it. *Proof:* 40 games, exactly one each time (before: two in 6 of 40).
+
+The length hardly changed: 25.8 to 30.4 s with the ending, middle 29.0 (before 26.9 to 30.3, middle 29.1).
+`check` GREEN, film looked at (one picture per second). Not played by hand, sounds not listened to.
