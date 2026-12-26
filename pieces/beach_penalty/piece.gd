@@ -21,12 +21,14 @@ const TELL := 13          # ticks before the kick in which the body speaks
 const RESULT := 48
 const SWAP := 24
 const ENDING := 165
-const MID := 480.0
+const MID := 610.0         # the goal stands to the right: the kicker comes from the left and never covers it
 const HALF := 184.0       # half the goal
 const LINE := 398.0       # the goal line
-const SPOT := Vector2(480, 474)
-const START := Vector2(338, 520)
-const PLANT := Vector2(441, 494)
+const SPOT := Vector2(334, 482)
+const START := Vector2(150, 518)
+const PLANT := Vector2(295, 502)
+const NET_TOP := 172.0     # how high the fishing net hangs
+const NET_Y := 374.0       # and where it touches the sand
 const FAR := 0.86         # size of the keeper
 const FULL := 56.0        # ticks to full power
 const SAND := Color("f0cf8e")
@@ -37,7 +39,7 @@ const SLIP_SIZE := 1.4           # the shared flying slipper, as long as the old
 const SLIP_TURN := 0.6
 
 func info() -> Dictionary:
-	return {"kind": "bonus", "title": "Beach penalty", "city": "rio", "seconds": 28}
+	return {"kind": "bonus", "title": "Beach penalty", "city": "rio", "seconds": 28, "players": 4}
 
 func start() -> void:
 	s.rival = 0
@@ -47,6 +49,17 @@ func start() -> void:
 	s.marks = []          # furrows in the sand
 	s.slips = [{"x": MID - HALF, "z": 0.0, "vz": 0.0, "a": 0.0}, {"x": MID + HALF, "z": 0.0, "vz": 0.0, "a": 0.0}]
 	s.over_at = -1
+	s.hold = 0
+	s.net = {"x": 0.0, "z": 90.0, "u": 0.0, "v": 0.0}      # where the ball pulls it, and how far: it swings like a spring
+	s.luck = 0
+	s.line = []           # three and four: everybody's place in the line, for when he waits
+	s.best = []
+	if s.players > 2:
+		s.luck = rand_int(0, 9999)
+		for p in s.players:
+			s.line.append({"at": Vector2.ZERO, "t": 99, "last": 0, "run": 0.0})
+		for p in s.players:
+			s.line[p].at = _spot_of(p)
 	_new_kick()
 
 func _new_kick() -> void:
@@ -60,13 +73,51 @@ func _new_kick() -> void:
 	s.out = ""            # goal, save, wide
 
 func kicker() -> int:
-	return s.n % 2
+	return s.n % 2 if s.players < 3 else (s.n + int(s.luck)) % int(s.players)
+
+## Three and four: who has just kicked goes to the goal, the keeper goes to the end of the line.
+func keeper() -> int:
+	return 1 - kicker() if s.players < 3 else (kicker() + int(s.players) - 1) % int(s.players)
+
+func _kicks() -> int:      # each one kicks twice and keeps twice
+	return KICKS if s.players < 3 else 2 * int(s.players)
+
+func _golden() -> bool:    # the last kick of each one
+	return s.n >= _kicks() - maxi(s.players, 2)
+
+func _won(p: int) -> bool:
+	return p in s.best if s.players > 2 else winner() == p or winner() < 0
+
+func _spot_of(p: int) -> Vector2:
+	var turn: int = (p - kicker() + int(s.players)) % int(s.players)       # 1: the next one
+	return Vector2(74, 446) if turn <= 1 else Vector2(40, 414)
+
+func _waits(p: int) -> bool:
+	if p == kicker() or p == keeper() and s.ph != "swap":
+		return false
+	return s.ph != "swap" or s.n >= _kicks() - 1 or p != (kicker() + 1) % int(s.players)
+
+func _line_up(inputs: Array) -> void:
+	for p in s.players:
+		var w: Dictionary = s.line[p]
+		var fresh: int = int(inputs[p]) & ~int(w.last)
+		w.last = int(inputs[p])
+		w.t += 1
+		if not _waits(p):
+			continue
+		if fresh & (Kit.PUNCH | Kit.KICK | Kit.JUMP | Kit.GUARD) and w.t > 40:      # a cheer, only for fun
+			w.t = 0
+			play("jump")
+		var way: Vector2 = _spot_of(p) - Vector2(w.at)
+		var step := way.limit_length(13.0)
+		w.at += step
+		w.run = float(w.run) + 0.5 if step.length() > 1.0 else 0.0
 
 func points(p: int) -> int:
 	return s.rival if p == 1 and s.players == 1 else s.score[p]
 
 func _add(p: int) -> void:
-	var n := 200 if s.n >= KICKS - 2 else 100
+	var n := 200 if _golden() else 100
 	if s.k.wild and p == kicker():   # the slipper goal is a joke: it counts half
 		n /= 2
 	if p == 1 and s.players == 1:
@@ -99,12 +150,20 @@ func tick(inputs: Array) -> void:
 			l.vz = 0.0
 		else:
 			l.a += 0.21
+	var net: Dictionary = s.net
+	net.v += -net.u * 0.09 - net.v * 0.11
+	net.u += net.v
 	if s.over_at >= 0:
 		_end()
 		return
+	if s.hold > 0:             # the ball is in the net, or in the gloves: nobody moves
+		s.hold -= 1
+		return
 	s.pt += 1
+	if s.players > 2:
+		_line_up(inputs)
 	var k_in := _hand(inputs, kicker())
-	var g_in := _hand(inputs, 1 - kicker())
+	var g_in := _hand(inputs, keeper())
 	match s.ph:
 		"aim":
 			_aim(k_in)
@@ -125,11 +184,18 @@ func tick(inputs: Array) -> void:
 			if s.pt >= RESULT:
 				s.ph = "swap"
 				s.pt = 0
+				if s.players > 2:
+					s.line[keeper()].at = Vector2(s.g.x, LINE)
 		"swap":
 			if s.pt >= SWAP:
 				s.n += 1
-				if s.n >= KICKS:
-					s.n = KICKS - 1
+				if s.n >= _kicks():
+					s.n = _kicks() - 1
+					if s.players > 2:
+						s.line[kicker()].at = PLANT.lerp(Vector2(MID, LINE), 0.6)
+						for p in s.players:
+							if s.score[p] == s.score.max():
+								s.best.append(p)
 					s.over_at = s.t
 					play("whistle")
 				else:
@@ -174,6 +240,8 @@ func _kick() -> void:
 	if k.pw > 0.55:
 		s.shoe = {"on": true, "at": SPOT, "z": 20.0, "a": 0.0, "t": 0, "end": 1.0 if k.wild else 0.0}
 	s.ball.hit = 5
+	s.hold = 3
+	s.pops.append({"at": SPOT + Vector2(0, -18), "t": 0, "n": 0, "p": kicker()})
 	play("kick" if not k.wild else "whiff")
 	_puff(SPOT, 9 if k.pw > 0.5 else 5, 4.5)
 
@@ -191,39 +259,57 @@ func _flight(pad: int) -> void:
 	var u: float = b.u
 	var before: Vector2 = b.at
 	# it leaves straight and bends late: away first, then home
-	var x: float = lerpf(SPOT.x, k.tx, u) - (k.dir * 34.0 + k.bend * 30.0) * sin(u * PI) * (1.0 - 0.35 * u)
+	# he kicks from the side: the ball swings wide first, so that it never crosses the keeper on its way
+	var x: float = lerpf(SPOT.x, k.tx, 1.0 - pow(1.0 - u, 3.0)) - (k.dir * 34.0 + k.bend * 30.0) * sin(u * PI) * (1.0 - 0.35 * u)
 	b.at = Vector2(x, lerpf(SPOT.y, LINE, u))
 	b.z = k.tz * u + sin(u * PI) * (26.0 * k.pw + 8.0)
 	if k.wild:
 		b.z = absf(sin(u * 9.0)) * 9.0 * (1.0 - u)
 	b.a += 0.42 * (1.0 + k.pw) if not k.wild else 0.14
 	b.v = b.at - before
-	if u >= 1.0:
-		_arrive()
+	# close to the line the body of the keeper stops it: what looks like a touch is a save
+	var close: bool = u > 0.78 and not k.wild and _reach(s.g, Vector2(b.at.x - s.g.x, LINE - b.at.y + b.z + 10.0)) < 13.0
+	if u >= 1.0 or close:
+		_arrive(close)
 
-func _arrive() -> void:
+func _arrive(touched := false) -> void:
 	var b: Dictionary = s.ball
 	var g: Dictionary = s.g
 	s.ph = "result"
 	s.pt = 0
 	var off: float = absf(b.at.x - MID)
-	if _reach(g, Vector2(b.at.x - g.x, b.z + 10.0)) < 25.0 and g.hug != "shoe":
+	if (touched or _reach(g, Vector2(b.at.x - g.x, b.z + 10.0)) < 20.0) and g.hug != "shoe":
 		s.out = "save"
 		g.hug = "ball"
+		s.hold = 6
 		play("catch")
-		_add(1 - kicker())
+		_add(keeper())
 	elif off < HALF - 8.0:
 		s.out = "goal"
-		b.vz = 2.0
+		s.hold = 7
+		s.net.x = b.at.x - MID
+		s.net.z = b.z + 12.0
+		s.net.u = 0.8
+		s.net.v = 0.16 + 0.12 * s.k.pw
+		b.at.y = NET_Y - 4.0
+		b.v = Vector2(0, 0.35)          # the net takes all its speed: it drops down, still turning
+		b.vz = 1.0
 		play("goal")
 		_add(kicker())
 	else:
 		s.out = "wide"
 		b.vz = 2.5
-		if off < HALF + 16.0 and b.z < 45.0:   # it hits the slipper
-			var l: Dictionary = s.slips[0 if b.at.x < MID else 1]
-			l.vz = 7.0
-			b.v.x = -b.v.x
+		if off < HALF + 34.0:                  # it hits the bamboo pole, and comes back into the sand
+			var out := signf(b.at.x - MID)
+			b.at.x = MID + out * (HALF + 14.0)
+			b.v = Vector2(out * 3.2, 2.6)
+			s.hold = 4
+			s.net.x = out * HALF
+			s.net.z = b.z
+			s.net.v = -0.12
+			s.pops.append({"at": Vector2(b.at.x, b.at.y - b.z - 10.0), "t": 0, "n": 0, "p": kicker()})
+			if b.z < 45.0:                     # and the slipper hops
+				s.slips[0 if out < 0.0 else 1].vz = 7.0
 			play("clack")
 		else:
 			play("oh")
@@ -245,7 +331,7 @@ func _after() -> void:
 	if s.out == "save":
 		b.a += 0.02
 		return
-	if s.k.wild and s.pt < 26:
+	if s.k.wild and s.pt < 26 and s.out != "goal":
 		b.at += Vector2(0, -0.9)
 		b.a += 0.1
 		return
@@ -257,14 +343,14 @@ func _after() -> void:
 	var v: Vector2 = b.v
 	b.at += v
 	b.a += v.x * 0.05 + 0.1
-	if b.at.y < 372.0:         # the wall, or a drum
+	if s.out != "goal" and b.at.y < 372.0:         # the wall, or a drum
 		b.at.y = 372.0
 		b.v = Vector2(v.x * 0.5, 1.3)
 		var drum: bool = b.at.x < 390.0
 		play("drum" if drum else "thud")
 		s.pops.append({"at": Vector2(b.at.x, 366 - b.z), "t": 0, "n": 0, "p": kicker()})
 	elif v.y > 0.0:
-		b.v = v * 0.95
+		b.v = v * 0.985
 
 func _shoe() -> void:
 	var o: Dictionary = s.shoe
@@ -332,13 +418,24 @@ func _puff(at: Vector2, n: int, strong: float) -> void:
 
 func _end() -> void:
 	var t: int = s.t - s.over_at
-	if t == 70 and winner() >= 0:
+	if s.players > 2:
+		for p in s.players:
+			if t == 70 and not _won(p):
+				play("slap")
+				_puff(Vector2(_end_x(p), 470), 6, 3.0)
+	elif t == 70 and winner() >= 0:
 		play("slap")
 		_puff(Vector2(650 if winner() == 0 else 310, 470), 8, 3.0)
-	if t == 20:
+	if t > 84 and t < 142 and t % 9 == 0:
+		play("clack")
+		_puff(Vector2(630 if winner() == 0 else 330, 478), 3, 2.6)
+	if t == 20 or t == 100:
 		play("cheer")
 	if t > 20 and t % 34 == 0:
 		play("header")
+
+func _end_x(p: int) -> float:
+	return (330.0 if p == 0 else 630.0) if s.players < 3 else 480.0 + (p - (s.players - 1) * 0.5) * (260.0 if s.players == 3 else 226.0)
 
 func finished() -> bool:
 	return s.over_at >= 0 and s.t - s.over_at >= ENDING
@@ -362,6 +459,8 @@ func _brain(p: int, sharp: float) -> int:
 		if s.ph == "fly" and Kit.noise(salt + 3) < 0.5:
 			return Kit.LEFT if Kit.noise(salt + 4) < 0.5 else Kit.RIGHT
 		return 0
+	if p != keeper():      # in the line: a cheer after a goal or a save
+		return Kit.JUMP if s.ph == "result" and s.pt == 8 + p * 4 and Kit.noise(salt + p) < 0.7 else 0
 	# the keeper: looks at the shoulders, then goes, a little late; sometimes he only guesses
 	var since: int = s.pt - (RUN - TELL) if s.ph == "run" else s.pt + TELL if s.ph == "fly" else -99
 	if s.g.st != "ready" or since == -99:
@@ -489,6 +588,7 @@ func _kicker_look() -> Dictionary:
 
 func draw(c: CanvasItem) -> void:
 	_sand(c)
+	_net(c)
 	if s.over_at >= 0:
 		_end_draw(c)
 		_dust_draw(c)
@@ -500,6 +600,8 @@ func draw(c: CanvasItem) -> void:
 			_slipper(c, Vector2(l.x, LINE - 6 - l.z), -1.35 + l.a if l.x < MID else -1.8 - l.a, 0.95, Color.WHITE)
 		else:                      # a post of the goal, standing in the sand
 			Kit.Art.put(c, "beach", "slipper_1" if l.x < MID else "slipper_2", Vector2(l.x, LINE + POST_FOOT), Color.WHITE, POST_SIZE)
+	if s.players > 2:
+		_line_draw(c)
 	if s.ph == "swap":
 		_swap_draw(c)
 		_dust_draw(c)
@@ -528,8 +630,46 @@ func draw(c: CanvasItem) -> void:
 		for i in 3:
 			_slipper(c, o.at - Vector2(o.at - SPOT) * 0.07 * (3 - i) - Vector2(0, o.z), o.a - 0.4 * (3 - i), far, Color(1, 1, 1, 0.16 + 0.1 * i), false)
 		_slipper(c, o.at - Vector2(0, o.z), o.a, far, Color("4fd06a"))
+	if s.players > 2 and s.ph == "aim" and (s.n == 0 or s.pt < 44):     # whose turn it is, in his colour
+		_arrow(c, at + Vector2(6, -196), kicker())
+		_arrow(c, Vector2(s.g.x, LINE - 166), keeper())
 	_dust_draw(c)
 	_pops_draw(c)
+
+func _arrow(c: CanvasItem, tip: Vector2, p: int) -> void:
+	tip.y -= 6.0 * absf(sin(s.t * 0.12))
+	Kit.shape(c, PackedVector2Array([tip, tip + Vector2(-13, -20), tip + Vector2(13, -20)]), Hero.CLOTH[p])
+
+## Whoever waits stands in a line at the left, or runs back to its end.
+func _line_draw(c: CanvasItem) -> void:
+	var who := range(s.players).filter(_waits)
+	who.sort_custom(func(a, b): return s.line[a].at.y < s.line[b].at.y)
+	for p: int in who:
+		var w: Dictionary = s.line[p]
+		var at: Vector2 = w.at
+		var size := lerpf(FAR, 1.0, Kit.span(at.y, LINE, START.y))
+		var pose := Figure.stand(s.t, p)
+		var dir := 1.0
+		var mood := "calm"
+		if w.run > 0.0:
+			var a: float = w.run
+			dir = -1.0
+			pose.foot_a = Vector2(cos(a) * 34, 7 + maxf(-sin(a), 0) * 26)
+			pose.foot_b = Vector2(-cos(a) * 34, 7 + maxf(sin(a), 0) * 26)
+			pose.hand_a = Vector2(18 - cos(a) * 32, 110)
+			pose.hand_b = Vector2(8 + cos(a) * 32, 110)
+		var up := Kit.ease_io(Kit.span(w.t, 0, 8)) * (1.0 - Kit.ease_io(Kit.span(w.t, 28, 38)))
+		if up > 0.0:
+			mood = "happy"
+			var joy := Figure.stand(s.t, p)
+			joy.hand_a = Vector2(44, 184)
+			joy.hand_b = Vector2(-42, 184)
+			pose = Figure.between(pose, joy, up)
+		var hop := 16.0 * absf(sin(w.t * 0.22)) * up
+		Kit.shadow(c, at, 78, hop)
+		Figure.person(c, at - Vector2(0, hop), dir, pose, p, mood, s.t)
+		if s.n == 0:
+			_arrow(c, at + Vector2(6, -196), p)
 
 func _sand(c: CanvasItem) -> void:
 	# a truck of sand was poured on the street for the day
@@ -556,6 +696,47 @@ func _sand(c: CanvasItem) -> void:
 	for m: Vector3 in s.marks:
 		for j in 3:
 			c.draw_line(Vector2(m.x - m.y * 70, LINE + 4 + j * 5), Vector2(m.x + m.y * 54, LINE + 3 + j * 5), Color("b9803f", 0.6), 3)
+
+## The fishing net behind the goal, on two bamboo poles. The ball pulls it back and it swings.
+func _net(c: CanvasItem) -> void:
+	var net: Dictionary = s.net
+	var pull: float = net.u
+	var cols := 13
+	var rows := 7
+	var grid := []
+	for j in rows:
+		var row := PackedVector2Array()
+		for i in cols:
+			var x := (i / (cols - 1.0) - 0.5) * 2.0 * (HALF + 14.0)
+			var z := NET_TOP * (1.0 - j / (rows - 1.0))
+			var sag := (9.0 + 34.0 * pull) * sin(PI * i / (cols - 1.0)) * (1.0 - j / (rows - 1.0))
+			var from := Vector2(x - float(net.x), z - float(net.z))
+			var near := exp(-from.length_squared() / 9000.0)
+			var p := Vector2(x, sag - z)
+			p -= Vector2(from.x, -from.y) * near * clampf(pull, -0.7, 1.0) * 0.8        # it gathers round the ball
+			p += Vector2(0, -40.0 * near * pull) + Vector2(2.0 * sin(s.t * 0.04 + i * 0.6 + j), 0) * sin(PI * j / (rows - 1.0))
+			row.append(Vector2(MID, NET_Y) + p)
+		grid.append(row)
+	c.draw_colored_polygon(PackedVector2Array([grid[0][0], grid[0][6], grid[0][cols - 1], grid[rows - 1][cols - 1], grid[rows - 1][0]]), Color(0.08, 0.12, 0.3, 0.2))
+	var threads := PackedVector2Array()
+	for j in rows - 1:
+		for i in cols - 1:
+			var a: PackedVector2Array = grid[j]
+			var b: PackedVector2Array = grid[j + 1]
+			threads.append_array(PackedVector2Array([a[i], b[i + 1], a[i + 1], b[i]]))
+	c.draw_multiline(threads, Color(0.12, 0.1, 0.25, 0.35), 4.0)
+	c.draw_multiline(threads, Color(1, 1, 1, 0.8), 2.0)
+	var top: PackedVector2Array = grid[0]
+	c.draw_polyline(top, Kit.INK, 7)
+	c.draw_polyline(top, Color("fff1cf"), 3.5)
+	for i in range(1, cols - 1, 2):                      # the corks
+		Kit.disc(c, top[i], 5, Color("e8483b") if i % 4 == 1 else Color("fff1cf"), 2.5)
+	for k in [-1.0, 1.0]:
+		var x: float = MID + k * (HALF + 14.0)
+		var lean: float = -k * 3.0 * pull
+		Kit.limb(c, Vector2(x, NET_Y + 6), Vector2(x + lean, NET_Y - NET_TOP - 14), 6, 5, Color("c9a24a"))
+		for z in [40.0, 90.0, 140.0]:
+			c.draw_line(Vector2(x - 5, NET_Y - z), Vector2(x + 5, NET_Y - z), Color("7d5a22"), 3)
 
 func _ring(c: CanvasItem) -> void:
 	var held: float = s.k.held
@@ -585,7 +766,7 @@ func _ball(c: CanvasItem) -> void:
 
 func _leather(c: CanvasItem, pos: Vector2, r: float, a: float, squash: Vector2) -> void:
 	# the shared ball, as wide as the old one with its ink; it turns with a, squashed in the world, not with the turn
-	var gold: bool = s.n >= KICKS - 2
+	var gold: bool = _golden()
 	var k := (2.0 * r + 6.0) / 33.0
 	c.draw_set_transform_matrix(Transform2D(0.0, squash * k, 0.0, pos) * Transform2D(a, Vector2.ZERO))
 	Kit.Art.put(c, "beach", "ball", Vector2(0, 17), GOLD if gold else Color.WHITE)
@@ -602,6 +783,11 @@ func _slipper(c: CanvasItem, at: Vector2, a: float, size: float, col: Color, sol
 func _keeper(c: CanvasItem) -> void:
 	var g: Dictionary = s.g
 	var pose := _keeper_pose(g)
+	if s.out == "goal" and g.hug != "shoe":           # beaten: down on his bottom, gloves on his head
+		var u := Kit.ease_io(Kit.span(s.pt, 6, 22))
+		var sob := 3.0 * sin(s.pt * 0.5) * Kit.span(s.pt, 22, 26)
+		pose = Figure.between(pose, {"hip": Vector2(0, 20), "chest": Vector2(0, 66 + sob), "head": Vector2(0, 94 + sob), "hand_l": Vector2(-15, 116 + sob), "hand_r": Vector2(15, 116 + sob),
+			"foot_l": Vector2(-62, 9), "foot_r": Vector2(62, 9)}, u)
 	var mood := "calm"
 	var hip: Vector2 = pose.hip
 	if s.ph == "result":
@@ -621,7 +807,7 @@ func _keeper(c: CanvasItem) -> void:
 		pose.hand_l = Vector2(pose.hand_l).lerp(hold + Vector2(-11, 2), u)
 		pose.hand_r = Vector2(pose.hand_r).lerp(hold + Vector2(11, -2), u)
 	Kit.shadow(c, Vector2(g.x + hip.x, LINE), 78 + 46 * int(g.st == "dive" and g.dir != 0), maxf(hip.y - 72, 0))
-	Figure.front(c, Vector2(g.x, LINE), pose, 1 - kicker(), mood, FAR, s.t)
+	Figure.front(c, Vector2(g.x, LINE), pose, keeper(), mood, FAR, s.t)
 	var mid: Vector2 = (Vector2(pose.hand_l) + Vector2(pose.hand_r)) * 0.5 * FAR
 	var at := Vector2(g.x + mid.x, LINE - mid.y)
 	if s.out == "save":
@@ -646,10 +832,16 @@ func _heart(c: CanvasItem, at: Vector2, r: float) -> void:
 ## Both run: the one who kicked goes to the goal, the one who kept comes for the ball.
 func _swap_draw(c: CanvasItem) -> void:
 	var u := Kit.ease_io(float(s.pt) / SWAP)
-	var last: bool = s.n == KICKS - 1
+	var last: bool = s.n == _kicks() - 1
 	if last:
 		u *= 0.6
-	for one in [[1 - kicker(), Vector2(s.g.x, LINE), START, -1.0], [kicker(), PLANT, Vector2(MID, LINE), 1.0]]:
+	var pair := [[1 - kicker(), Vector2(s.g.x, LINE), START, -1.0], [kicker(), PLANT, Vector2(MID, LINE), 1.0]]
+	if s.players > 2:            # the keeper is in the line already; the next one comes to the ball
+		pair = [pair[1]]
+		if not last:
+			var next: int = (kicker() + 1) % int(s.players)
+			pair.append([next, s.line[next].at, START, 1.0])
+	for one in pair:
 		var p: int = one[0]
 		var from: Vector2 = one[1]
 		var to: Vector2 = one[2]
@@ -670,15 +862,16 @@ func _swap_draw(c: CanvasItem) -> void:
 
 func _end_draw(c: CanvasItem) -> void:
 	var t: float = s.t - s.over_at
-	var w := winner()
-	for p in 2:
-		var at := Vector2(330 if p == 0 else 630, 470)
-		var from := START.lerp(PLANT, 0.4) if p == 0 else Vector2(560, 430)
+	for p in maxi(s.players, 2):
+		var at := Vector2(_end_x(p), 470)
+		var from := START.lerp(Vector2(MID, LINE), 0.6) if p == 0 else Vector2(560, 430)
+		if s.players > 2:
+			from = s.line[p].at
 		at = from.lerp(at, Kit.ease_io(Kit.span(t, 0, 20)))
 		var pose := Figure.stand(s.t, p)
-		var dir := 1.0 if p == 0 else -1.0
+		var dir := 1.0 if at.x < 480.0 else -1.0
 		var mood := "happy"
-		if w == p or w < 0:          # the ball on the head, again and again
+		if _won(p):          # the ball on the head, again and again
 			var beat := fposmod(t - 20.0, 34.0) if t > 20 else 17.0
 			var nod := Kit.swell(Kit.span(beat, 26, 34)) + Kit.swell(Kit.span(beat, 0, 7)) * 0.8
 			var arms := Kit.ease_io(Kit.span(t, 6, 24))
@@ -690,7 +883,7 @@ func _end_draw(c: CanvasItem) -> void:
 			Kit.shadow(c, at, 84)
 			Figure.person(c, at, dir, pose, p, mood, s.t)
 			var up := 4.0 * (beat / 34.0) * (1.0 - beat / 34.0)
-			var ball := at + Vector2(dir * 9, -198 - 118 * up)
+			var ball := at + Vector2(dir * 9, -198 - 160 * up)
 			if t < 20:
 				ball = Vector2(480, 440).lerp(at + Vector2(dir * 9, -316), Kit.ease_out(t / 20.0))
 			_leather(c, ball, 17, t * 0.12, Vector2(1.2, 0.82) if beat < 3 and t > 22 else Vector2.ONE)
@@ -711,6 +904,7 @@ func _end_draw(c: CanvasItem) -> void:
 			if t > 34 and t < 70:
 				_slipper(c, Vector2(head.x, lerpf(-40, head.y, Kit.ease_in(Kit.span(t, 34, 70)) * 0.5 + 0.5 * Kit.span(t, 34, 70))), t * 0.3, 1.1, Color("4fd06a"))
 			elif t >= 70:
+				_heap(c, at, t)
 				_slipper(c, head + Vector2(0, -26 * Kit.swell(Kit.span(t, 72, 88))), 0.14 * sin(t * 0.1) + TAU * Kit.span(t, 72, 88), 1.1, Color("4fd06a"))
 				for i in 3:
 					var a := t * 0.11 + i * TAU / 3
@@ -724,6 +918,23 @@ func _end_draw(c: CanvasItem) -> void:
 			c.draw_rect(Rect2(-5, -4, 10, 8), Color.from_hsv(Kit.noise(i + 90), 0.65, 1.0))
 	c.draw_set_transform(Vector2.ZERO)
 
+## And after the first slipper all the others: every one that ever flew over the wall. They pile up round the loser.
+func _heap(c: CanvasItem, at: Vector2, t: float) -> void:
+	for i in 22:
+		var land := 84.0 + i * 2.6
+		var u := Kit.span(t, land - 22, land)
+		if u <= 0.0:
+			continue
+		var row := 0 if i < 9 else 1 if i < 16 else 2
+		var first: int = [0, 9, 16][row]
+		var many: int = [9, 7, 6][row]
+		var x := (i - first - (many - 1) * 0.5) * (26.0 - 2.0 * row) + 10.0 * Kit.noise(i * 7)
+		if row == 2:
+			x += 24.0 * signf(x + 0.1)            # his face stays free
+		var y := 12.0 - row * 17.0 - 6.0 * Kit.noise(i + 40)
+		var hop := 16.0 * Kit.swell(Kit.span(t, land, land + 9))
+		_slipper(c, at + Vector2(x, lerpf(-560.0, y, Kit.ease_in(u) * 0.4 + 0.6 * u) - hop), TAU * Kit.noise(i + 5) + t * 0.3 * (1.0 - floorf(u)), 0.95, Color("4fd06a"))
+
 func _dust_draw(c: CanvasItem) -> void:
 	for d: Dictionary in s.dust:
 		var u: float = d.t / 30.0
@@ -734,7 +945,7 @@ func _pops_draw(c: CanvasItem) -> void:
 	for q: Dictionary in s.pops:
 		Kit.burst(c, q.at, q.t, 66.0 if q.n > 0 else 42.0, Color("ffe14d"), int(q.at.x))
 		if q.n > 0:
-			Kit.text(c, str(q.n), Vector2(q.at.x, maxf(q.at.y - 28 - 40 * Kit.ease_out(Kit.span(q.t, 0, 14)), 90)), 28 if q.n < 200 else 42, Color(Hero.CLOTH[q.p].lightened(0.45), 1.0 - Kit.span(q.t, 34, 45)))
+			Kit.text(c, str(q.n), Vector2(q.at.x, maxf(q.at.y - 28 - 40 * Kit.ease_out(Kit.span(q.t, 0, 14)), 90)), 40 if q.n < 200 else 56, Color(Hero.CLOTH[q.p].lightened(0.6), 1.0 - Kit.span(q.t, 34, 45)))
 
 func make_sounds() -> Dictionary:
 	var out := {

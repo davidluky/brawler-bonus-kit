@@ -103,7 +103,7 @@ static func front(c: CanvasItem, at: Vector2, p: Dictionary, slot: int, mood: St
 		var foot_up: Vector2 = e[1]
 		var foot := _v(foot_up)
 		var top := hip + side * 9.0 * k
-		var knee := Kit.joint(top, foot, 42, 42, -k)
+		var knee := Kit.joint(top, foot, 42, 42, k)      # knees point outwards
 		Kit.limb(c, top, knee, 14, 11, cloth.darkened(0.35))
 		Kit.limb(c, knee, foot, 10, 8, SKIN.darkened(0.08))
 		Kit.limb(c, foot, foot + Vector2(7 * k, 3), 8, 6, SKIN)
@@ -126,5 +126,5 @@ static func front(c: CanvasItem, at: Vector2, p: Dictionary, slot: int, mood: St
 		var elbow := Kit.joint(top, hand, 34, 34, k)
 		Kit.limb(c, top, elbow, 10, 9, SKIN)
 		Kit.limb(c, elbow, hand, 9, 8, SKIN)
-		Kit.disc(c, hand, 13, Color("fff1d6") if slot == 0 else Color("5fd0ff"))    # gloves
+		Kit.disc(c, hand, 13, Color("fff1d6") if slot == 0 else Color("5fd0ff") if slot == 1 else Hero.TRIM[slot].lightened(0.15))    # gloves
 	c.draw_set_transform(Vector2.ZERO)

@@ -89,3 +89,51 @@ A tie-break kick when the score is level, and a bigger, clearer keeper.
   give the rival no points; his lead over the rival is now about the same as the other kicker's (41,600 against 40,700).
 - Side effect in the film: the bot's last kick is a slipper goal, so the match now ends 500 to 400 and shows a winner and
   the slipper falling on the loser, instead of a draw.
+
+## Second pass
+
+A player would say: **"The kicker stands in front of the goal just when I must look."**
+
+| line | before | after |
+|---|---|---|
+| 1 clear | 1 (0-1.5 s) | 2 (0 s) |
+| 2 announced | 1 (1.0 s, kicker covers the keeper) | 1 (1.0 s) |
+| 4 weight | 1 (1.9 s, 14.3 s, nothing to hit) | 1, then 2 (1.3 s, 8.3 s) |
+| 10 real things | 1 (0 s, knotted legs) | 2 (0 s) |
+| 11 the end | 1 (27-28.5 s) | 2 (27.5-29.4 s) |
+| **total** | **5** | **8, then 9** |
+
+Three changes:
+
+1. **The goal moved to the right.** The kicker comes from the left and no longer covers the keeper or the ball. The knees of the keeper bend outwards now, instead of crossing.
+2. **Something to hit.** A fishing net on two bamboo poles. A goal stops the game for a moment, pulls the net and drops into it, and the keeper sits down with his gloves on his head. A miss close to the goal hits the pole and comes back.
+3. **A bigger end.** After the first flip-flop on his head, 22 more bury the loser.
+
+The marks were given by a fresh agent (Claude) that had not worked on the piece. It got the old and the new film under neutral letters, without being told which was which. It saw pictures only: nobody has listened to the sound or played with a keyboard. After the first look (8) the kick got its own flash and stop, and misses that hit the pole; the same judge, who now knew the older films, gave 9. It also saw the ball go through the gloves of a diving keeper and still count as a goal. That is repaired: close to the line, a touch is a save. Nobody has marked the piece again since.
+
+Checked in 60 games of two automatic players: 204 goals, 225 saves, 51 misses. Before: 240, 176 and 64. So the keeper is a little stronger now; `13.0` in `_flight` and `20.0` in `_arrive` are the two numbers to turn.
+
+Tried and thrown away: a straight path of the ball. From the new spot it crossed the belly of the keeper without touching him, so it now swings wide first and passes low.
+
+Still weak: the body of the kicker gives only a small hint of the side. The net adds some lines behind the keeper.
+
+## Three and four
+
+**Three: 6 kicks. Four: 8 kicks.** Everybody kicks twice and keeps twice, and the last kick of each one is with the golden ball. Whoever
+has kicked goes to the goal, the keeper runs to the end of the line at the left, and the next one is already on his way to the ball.
+In the line any button is a cheer, only for fun.
+
+- **Whose turn is it?** An arrow in his colour over the kicker and the keeper at the start of each kick, and over everybody at the very
+  beginning. Each one has gloves in his own colour.
+- **The end.** The winner keeps the ball in the air with his head. The slipper comes home to each of the others, and all the slippers after it.
+- **Fair.** The first to kick is another one in each game. **Wins by place**, games of the bot, a tie counts for all: three 9, 13, 9 in
+  `check` and 39, 32, 26 in 80 others; four 7, 10, 10, 5 in `check` and 29, 29, 24, 18 in 80 others.
+- **Length.** 22 s with three, 29.3 s with four. The longest wait in the line, with four, is two kicks, about 6 s.
+- **One and two did not change.** Twelve games each with one and with two, compared tick by tick with the piece of the second pass:
+  identical.
+
+This branch stands on `piece/beach_penalty-second-pass` (the net and the poles). If that one is merged first, only the part for three and
+four is left here.
+
+Weak points: at the left edge the line of two is close together, and the last one is half behind the next. With four the heaps of slippers
+touch. With so few kicks a tie for the first place is common. Watched on film, not played by hand.
