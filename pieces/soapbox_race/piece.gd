@@ -14,6 +14,7 @@ const PLAY := 20 * 60
 const TILT := 0.13
 const ANGLE := 0.1293
 const LANES := [374.0, 418.0, 462.0]
+const FOUR_LANES := [368.0, 401.0, 434.0, 467.0]
 const HOP := 27
 const PARTS := [Vector2(-50, -84), Vector2(-42, -100), Vector2(66, -48), Vector2(27, -52), Vector2(-27, -52), Vector2(46, -16)]
 const WOOD := Color("c98b4e")
@@ -21,12 +22,29 @@ const GOLD := Color("ffd34a")
 const SKIN := Color("d9a074")
 
 func info() -> Dictionary:
-	return {"kind": "bonus", "title": "Soapbox race", "city": "porto_alegre", "seconds": 26}
+	return {"kind": "bonus", "title": "Soapbox race", "city": "porto_alegre", "seconds": 26, "players": 4}
+
+## As many lanes as carts, three at least.
+func _lanes() -> int:
+	return maxi(s.players, 3)
+
+func _many() -> int:
+	return maxi(s.players, 2)
+
+func lane_y(l: int) -> float:
+	return FOUR_LANES[l] if s.players == 4 else LANES[l]
 
 func start() -> void:
 	s.carts = []
-	for i in 2:
-		s.carts.append({"d": 0.0, "lane": 0 if i == 0 else 2, "y": LANES[0 if i == 0 else 2], "v": 6.0, "z": 0.0, "hop": 0, "vz": 0.0,
+	s.luck = rand_int(0, 9999) if s.players > 2 else 0
+	var luck: int = s.luck       # lanes turn with each race
+	for i in range(3, 3 + s.players) if s.players > 2 else []:
+		var l: int = (i + luck) % int(s.players)
+		s.carts.append({"d": 0.0 if l % 2 == 0 else -165.0, "lane": l, "y": lane_y(l), "v": 6.0, "z": 0.0, "hop": 0, "vz": 0.0,
+			"spin": 0, "safe": 0, "hold": 0, "flash": 0, "gone": 0, "loose": 0, "tuck": 0.0, "lean": 0.0, "sq": 0.0, "nod": 0.0,
+			"stand": 0.0, "last": 0, "brake": false, "place": 0, "stop": 0.0, "steer": 0, "end": 0, "off": -1, "paid": false})
+	for i in 2 if s.players < 3 else 0:
+		s.carts.append({"d": 0.0, "lane": 0 if i == 0 else 2, "y": lane_y(0 if i == 0 else 2), "v": 6.0, "z": 0.0, "hop": 0, "vz": 0.0,
 			"spin": 0, "safe": 0, "hold": 0, "flash": 0, "gone": 0, "loose": 0, "tuck": 0.0, "lean": 0.0, "sq": 0.0, "nod": 0.0,
 			"stand": 0.0, "last": 0, "brake": false, "place": 0, "stop": 0.0, "steer": 0, "end": 0, "off": -1, "paid": false})
 	s.cam = -330.0
@@ -43,17 +61,25 @@ func start() -> void:
 	s.shake = 0
 	s.lamp = 0
 
+## The place of the first cart, or of the first one among the others.
+func _lead(but := -1) -> float:
+	var far := -99999.0
+	for i in _many():
+		if i != but:
+			far = maxf(far, s.carts[i].d)
+	return far
+
 # ---------------------------------------------------------------- the street
 
 func _lay() -> void:
-	var lead: float = maxf(s.carts[0].d, s.carts[1].d)
+	var lead := _lead()
 	while s.next_d < lead + 1500.0 and s.line < 0.0:
 		var kind := rand_int(0, 3)
 		if kind == s.last_kind:
 			kind = (kind + 1) % 4
 		s.last_kind = kind
 		var at: float = s.next_d
-		var open := rand_int(0, 2)
+		var open := rand_int(0, 2) if s.players < 4 else rand_int(0, 3)
 		match kind:
 			0:   # a speed bump, coins above it for who hops
 				_thing("bump", at, 1)
@@ -61,21 +87,26 @@ func _lay() -> void:
 					s.coins.append({"d": at - 80.0 + i * 40.0, "lane": open, "z": 40.0 + 34.0 * sin(i * PI / 4.0)})
 				s.next_d += rand_int(520, 600)
 			1:   # two lanes closed, coins show the open one
-				for l in 3:
-					if l != open:
+				var also := rand_int(0, 3) if s.players == 4 else -1      # with four lanes one or two are open
+				for l in _lanes():
+					if l != open and l != also:
 						_thing("crate" if rand_int(0, 2) > 0 else "hole", at + rand_int(-30, 30), l)
 				for i in 4:
 					s.coins.append({"d": at - 60.0 + i * 46.0, "lane": open, "z": 8.0})
 				s.next_d += rand_int(540, 640)
 			2:   # coins that change lane, a hole in the middle of them
 				var to := (open + 1) % 3 if open != 1 else 0
+				if s.players == 4:
+					to = open + 1 if open < 3 else 2
 				for i in 6:
 					s.coins.append({"d": at + i * 48.0, "lane": open if i < 3 else to, "z": 8.0})
 				_thing("hole", at + 210.0, open)
 				s.next_d += rand_int(640, 720)
 			3:   # one crate after another
 				_thing("crate", at, open)
-				_thing("crate", at + 230.0, (open + 1) % 3)
+				_thing("crate", at + 230.0, (open + 1) % _lanes())
+				if s.players > 2:
+					_thing("crate", at + 60.0, (open + 2) % _lanes())
 				for i in 3:
 					s.coins.append({"d": at + 190.0 + i * 44.0, "lane": open, "z": 8.0})
 				s.next_d += rand_int(660, 740)
@@ -85,6 +116,12 @@ func _thing(kind: String, d: float, lane: int) -> void:
 	# "fool": the automatic players do not see this one in time
 	s.things.append({"kind": kind, "d": d, "lane": lane, "n": s.id, "hit": [false, false], "broken": false,
 		"fool": [rand_int(0, 99) < 24, rand_int(0, 99) < 26]})
+	if s.players > 2:
+		s.things[-1].hit = []
+		s.things[-1].fool = []
+		for i in s.players:
+			s.things[-1].hit.append(false)
+			s.things[-1].fool.append(rand_int(0, 99) < 25)
 
 # ---------------------------------------------------------------- one tick
 
@@ -92,24 +129,32 @@ func tick(inputs: Array) -> void:
 	s.shake = maxi(s.shake - 1, 0)
 	_lay()
 	if s.t == PLAY:
-		var lead: float = maxf(s.carts[0].d, s.carts[1].d)
+		var lead := _lead()
 		s.line = lead + 1250.0
 		var keep: float = lead + 760.0
 		s.things = s.things.filter(func(o): return o.d < keep)
 		s.coins = s.coins.filter(func(o): return o.d < keep)
 		play("horn")
-	for i in 2:
-		_drive(i, int(inputs[i]) if i < s.players else _brain(i))
+	var leads := []          # three or four: seen before anybody moves, or the last number would be pulled a little more
+	for i in s.players if s.players > 2 else 0:
+		leads.append(_lead(i))
+	for n in _many():
+		var i: int = (n + int(s.luck)) % _many()     # whose turn it is first changes with each race
+		_drive(i, int(inputs[i]) if i < s.players else _brain(i), leads[i] if s.players > 2 else _lead(i))
+	if s.players > 2:
+		_order()
+		if s.line < 0.0:
+			_elbows()
 	if s.over == 0:
 		_bump()
 	_camera()
 	_fly()
 	if s.t % 9 == 0 and s.over == 0:
 		play("rattle")
-	if s.over == 0 and s.carts[0].end > 0 and s.carts[1].end > 0:
+	if s.over == 0 and s.carts.all(func(q): return q.end > 0):
 		s.over = s.t
 		play("cheer")
-	if s.over > 0 and s.t == s.over + 46 and not (_won(0) and _won(1)):   # no lost wheel to drop after a dead heat
+	if s.over > 0 and s.t == s.over + 46 and not s.carts.all(func(q): return q.place == 1):   # no lost wheel to drop after a dead heat
 		play("bonk")
 
 func _points(i: int, n: int, c: Dictionary) -> void:
@@ -127,7 +172,18 @@ func _won(i: int) -> bool:
 	return s.carts[i].place == 1
 
 ## The prize at the line settles it: the first over the line ends with more points than the other.
+## Three or four carts side by side want air: the one in front rolls away a little, the one behind falls back a little.
+func _elbows() -> void:
+	for i in s.players:
+		for o in s.players:
+			var gap: float = s.carts[o].d - s.carts[i].d
+			if i != o and gap >= 0.0 and gap < 170.0 and s.carts[i].lane != s.carts[o].lane:
+				s.carts[i].v = maxf(s.carts[i].v - 0.07, 4.0)
+				s.carts[o].v += 0.035 if gap > 0.0 else 0.0
+
 func _prize(i: int, c: Dictionary) -> int:
+	if s.players > 2:
+		return _prize_of_many(i, c)
 	var o: Dictionary = s.carts[1 - i]
 	var gap: int = _total(1 - i) - _total(i)
 	if c.place == 1:
@@ -139,9 +195,44 @@ func _prize(i: int, c: Dictionary) -> int:
 		return 200
 	return clampi(floori((gap - 50) / 50.0) * 50, 0, 200)
 
-func _drive(i: int, input: int) -> void:
+## Three or four: 500, 200, 100 and 50; the first gets what is missing to be ahead, and nobody else may pass him.
+func _prize_of_many(i: int, c: Dictionary) -> int:
+	var first := 0
+	var others := 0
+	for q in s.players:
+		var k: Dictionary = s.carts[q]
+		if k.place == 1:
+			first = _total(q) if k.paid else 0
+		elif q != i:
+			others = maxi(others, _total(q))
+	if c.place == 1:
+		for q in s.players:          # a dead heat pays the same end to both
+			if q != i and s.carts[q].place == 1:
+				others = maxi(others, _total(q))
+				if s.carts[q].paid:
+					return maxi(_total(q) - _total(i), 0)
+		return maxi(500, ceili((others - _total(i) + 50) / 50.0) * 50)
+	var prize: int = [0, 0, 200, 100, 50][c.place]
+	return clampi(floori((first - 50 - _total(i)) / 50.0) * 50, 0, prize) if first > 0 else 0
+
+## Who left the ramp on this tick gets his place now, the one further ahead first; each place has its own spot behind the line.
+func _order() -> void:
+	var before := 0
+	var now := []
+	for k in s.carts:
+		if k.place > 0 and k.off != s.t:
+			before += 1
+		elif k.off == s.t:
+			now.append(k)
+	for k in now:
+		k.place = before + 1
+		for q in now:
+			if q.d > k.d:
+				k.place += 1
+		k.stop = s.line + [0.0, 590.0, 440.0, 290.0, 140.0][k.place]
+
+func _drive(i: int, input: int, first: float) -> void:
 	var c: Dictionary = s.carts[i]
-	var o: Dictionary = s.carts[1 - i]
 	var pressed: int = input & ~int(c.last)
 	c.last = input
 	c.safe = maxi(c.safe - 1, 0)
@@ -165,25 +256,27 @@ func _drive(i: int, input: int) -> void:
 		goal = 5.0
 	if busy:
 		goal = 4.2
-	goal += clampf((float(o.d) - float(c.d) - 150.0) * 0.012, 0.0, 2.6)   # the one behind is pulled along
+	goal += clampf((first - float(c.d) - (150.0 if s.players < 3 else 230.0)) * 0.012, 0.0, 2.6)   # the one behind is pulled along
 	if c.v < goal:
 		c.v = minf(c.v + 0.09, goal)
 	else:
 		c.v = maxf(c.v - (0.16 if c.brake else 0.05), goal)
-	c.d = maxf(c.d + c.v, o.d - 330.0)
+	c.d = maxf(c.d + c.v, first - (330.0 if s.players < 3 else 470.0))
 	# steering: a crouched driver sees little and turns late
+	var turn := -1 if pressed & Kit.UP else 1 if pressed & Kit.DOWN else 0
+	if busy:
+		c.queue = 0
+	elif turn != 0 and c.steer > 0:   # pressed during a change of lane: kept until the cart is free
+		c.queue = turn
 	if not busy and c.steer == 0 and (s.line < 0.0 or s.line > c.d + 420.0):
-		var to: int = c.lane
-		if pressed & Kit.UP:
-			to -= 1
-		elif pressed & Kit.DOWN:
-			to += 1
-		if to != c.lane and to >= 0 and to <= 2:
+		var to: int = c.lane + (turn if turn != 0 else int(c.get("queue", 0)))
+		c.queue = 0
+		if to != c.lane and to >= 0 and to < _lanes():
 			c.lane = to
 			c.steer = 9
 			play("creak")
 	c.steer = maxi(c.steer - 1, 0)
-	var want: float = LANES[c.lane]
+	var want: float = lane_y(c.lane)
 	var was: float = c.y
 	c.y = lerpf(c.y, want, 0.2 - 0.11 * float(c.tuck))
 	c.lean = lerpf(c.lean, clampf((want - was) * 0.03, -1.0, 1.0), 0.25)
@@ -212,7 +305,7 @@ func _drive(i: int, input: int) -> void:
 		if not t.hit[i] and not t.broken:
 			_meet(i, c, t)
 	for k in s.coins:
-		if absf(k.d - c.d - 10.0) < 46.0 and absf(LANES[k.lane] - float(c.y)) < 20.0 and absf(float(k.z) - 8.0 - c.z) < 44.0:
+		if absf(k.d - c.d - 10.0) < 46.0 and absf(lane_y(k.lane) - float(c.y)) < (20.0 if s.players < 4 else 15.0) and absf(float(k.z) - 8.0 - c.z) < 44.0:
 			k.lane = -1
 			_points(i, 50, c)
 			play("coin")
@@ -237,7 +330,7 @@ func _meet(i: int, c: Dictionary, t: Dictionary) -> void:
 			_crash(i, c, 0.72)
 			c.hop = 9
 		return
-	if absf(LANES[t.lane] - float(c.y)) > 24.0:
+	if absf(lane_y(t.lane) - float(c.y)) > (24.0 if s.players < 4 else 18.0):
 		return
 	if t.kind == "hole":
 		if c.z < 12.0 and dx < 46.0:
@@ -248,9 +341,9 @@ func _meet(i: int, c: Dictionary, t: Dictionary) -> void:
 		t.broken = true
 		_crash(i, c, 0.45)
 		for n in 9:
-			_bit("fruit", t.d + rand_float(-20, 20), LANES[t.lane] + rand_float(-8, 8), rand_float(10, 40), c.v + rand_float(1, 7), rand_float(3, 9), 0, 0)
+			_bit("fruit", t.d + rand_float(-20, 20), lane_y(t.lane) + rand_float(-8, 8), rand_float(10, 40), c.v + rand_float(1, 7), rand_float(3, 9), 0, 0)
 		for n in 5:
-			_bit("slat", t.d + rand_float(-20, 20), LANES[t.lane] + rand_float(-6, 6), rand_float(10, 40), c.v + rand_float(-2, 5), rand_float(4, 10), 0, 0)
+			_bit("slat", t.d + rand_float(-20, 20), lane_y(t.lane) + rand_float(-6, 6), rand_float(10, 40), c.v + rand_float(-2, 5), rand_float(4, 10), 0, 0)
 
 func _crash(i: int, c: Dictionary, keep: float) -> void:
 	c.v *= keep
@@ -275,38 +368,56 @@ func _drop(i: int, c: Dictionary, force: float) -> void:
 	play("twang")
 
 func _bump() -> void:
+	if s.players > 2:                # all bumps are seen first, and only then they land
+		var seen := []
+		for i in s.players:
+			for o in s.players:
+				if i != o and _touches(i, o):
+					seen.append([i, o])
+		for one in seen:
+			if s.carts[one[1]].spin == 0:
+				_ram(one[0], one[1])
+		return
 	for i in 2:
-		var a: Dictionary = s.carts[i]
-		var b: Dictionary = s.carts[1 - i]
-		var gap: float = b.d - a.d
-		if a.place > 0 or b.place > 0 or b.safe > 0 or a.spin > 0 or b.spin > 0 or gap < 20.0 or gap > 136.0:
-			continue
-		if absf(float(a.y) - float(b.y)) > 18.0 or absf(float(a.z) - float(b.z)) > 24.0:
-			continue
-		if a.v > b.v + 0.1:
-			b.spin = 54
-			b.safe = 200
-			b.flash = 5
-			b.hold = 3
-			b.v += 2.0
-			a.hold = 5
-			a.v *= 0.86
-			a.nod = 0.7
-			a.sq = 0.2
-			s.shake = 10
-			_points(i, 300, a)
-			s.pops.append({"d": a.d + 72.0, "y": a.y, "z": 40.0, "t": 0, "n": 0, "who": i})
-			play("bump")
-			play("whirl")
+		if _touches(i, 1 - i):
+			_ram(i, 1 - i)
+
+func _touches(i: int, o: int) -> bool:
+	var a: Dictionary = s.carts[i]
+	var b: Dictionary = s.carts[o]
+	var gap: float = b.d - a.d
+	if a.place > 0 or b.place > 0 or b.safe > 0 or a.spin > 0 or b.spin > 0 or gap < 20.0 or gap > 136.0:
+		return false
+	if absf(float(a.y) - float(b.y)) > (18.0 if s.players < 4 else 15.0) or absf(float(a.z) - float(b.z)) > 24.0:
+		return false
+	return a.v > b.v + 0.1
+
+func _ram(i: int, o: int) -> void:
+	var a: Dictionary = s.carts[i]
+	var b: Dictionary = s.carts[o]
+	b.spin = 54
+	b.safe = 200
+	b.flash = 5
+	b.hold = 3
+	b.v += 2.0
+	a.hold = 5
+	a.v *= 0.86
+	a.nod = 0.7
+	a.sq = 0.2
+	s.shake = 10
+	_points(i, 300, a)
+	s.pops.append({"d": a.d + 72.0, "y": a.y, "z": 40.0, "t": 0, "n": 0, "who": i})
+	play("bump")
+	play("whirl")
 
 func _climb(d: float) -> float:
 	return 40.0 * Kit.span(d, s.line - 380.0, s.line - 220.0)
 
 func _launch(i: int, c: Dictionary) -> void:
-	var o: Dictionary = s.carts[1 - i]
-	c.place = 1 if o.place == 0 else 2
+	var o: Dictionary = s.carts[1 - i if s.players < 3 else i]
 	c.off = s.t
-	if o.place > 0 and o.off == s.t:   # both left the ramp on this tick: the one further ahead is first
+	c.place = 1 if o.place == 0 else 2          # with three and four _order() puts it right
+	if s.players < 3 and o.place > 0 and o.off == s.t:   # both left the ramp on this tick: the one further ahead is first
 		c.place = 1 if c.d >= o.d else 2
 		if c.d > o.d:
 			o.place = 2
@@ -361,7 +472,7 @@ func _spark(c: Dictionary, dx: float) -> void:
 	_bit("spark", c.d + dx, c.y, 3.0, c.v * 0.4 - rand_float(0, 3), rand_float(1.5, 5.5), 0, 0)
 
 func _bit(kind: String, d: float, y: float, z: float, vx: float, vz: float, who: int, k: int) -> void:
-	if s.bits.size() > 70:
+	if s.bits.size() > (70 if s.players < 3 else 100):
 		return
 	s.bits.append({"kind": kind, "d": d, "y": y, "z": z, "vx": vx, "vz": vz, "a": 0.0, "va": rand_float(-0.32, -0.08), "t": 0, "who": who, "k": k, "r": rand_int(0, 99)})
 
@@ -395,10 +506,14 @@ func _fly() -> void:
 func _camera() -> void:
 	var a: float = s.carts[0].d
 	var b: float = s.carts[1].d
+	if s.players > 2:
+		b = _lead()
+		for k in s.carts:
+			a = minf(a, k.d)
 	var goal := (a + b) * 0.5 - 285.0
-	goal = maxf(goal, maxf(a, b) - 440.0)
+	goal = maxf(goal, maxf(a, b) - (440.0 if s.players < 3 else 600.0))
 	if s.line > 0.0:
-		goal = minf(goal, s.line - 330.0)
+		goal = minf(goal, s.line - (330.0 if s.players < 3 else 200.0))
 	s.cam = maxf(s.cam, lerpf(s.cam, goal, 0.16))
 
 func finished() -> bool:
@@ -409,6 +524,17 @@ func finished() -> bool:
 func bot(p: int) -> int:
 	return _brain(p)
 
+## The nearest one ahead of p, or the first of the others.
+func _next(p: int) -> int:
+	var best := (p + 1) % int(s.players)
+	var near := 9999.0
+	for q in s.players:
+		var gap: float = s.carts[q].d - s.carts[p].d
+		if q != p and gap > 60.0 and gap < near and s.carts[q].safe == 0:
+			near = gap
+			best = q
+	return best
+
 func _closed(lane: int, from: float, to: float, p: int) -> float:
 	var near := 9999.0
 	for o in s.things:
@@ -418,9 +544,10 @@ func _closed(lane: int, from: float, to: float, p: int) -> float:
 
 func _brain(p: int) -> int:
 	var c: Dictionary = s.carts[p]
-	var o: Dictionary = s.carts[1 - p]
+	var o: Dictionary = s.carts[1 - p if s.players < 3 else _next(p)]
 	var d: float = c.d
 	var out := 0
+	var beat := p if s.players < 3 else int(Kit.noise(p * 17 + int(s.luck)) * 997.0)      # his own rhythm, new in each race
 	if c.place > 0 or c.spin > 0:
 		return 0
 	for t in s.things:   # hop the bumps
@@ -430,27 +557,27 @@ func _brain(p: int) -> int:
 			return 0   # sit up in time
 	var best: int = c.lane
 	var top := -9999.0
-	for l in 3:
+	for l in _lanes():
 		var block := _closed(l, d, d + 380.0, p)
 		var worth := -absf(l - int(c.lane)) * 26.0
 		if block < 380.0:
 			worth -= 400.0 - block * 0.5
-		if absi(l - int(c.lane)) == 2 and _closed(1, d, d + 170.0, p) < 170.0:
+		if absi(l - int(c.lane)) >= 2 and _closed(1 if s.players < 4 else int(c.lane) + signi(l - int(c.lane)), d, d + 170.0, p) < 170.0:
 			worth -= 300.0
 		for k in s.coins:
 			if k.lane == l and k.d > d + 60.0 and k.d < d + 420.0:
 				worth += 16.0
-		if o.lane == l and o.d > d + 90.0 and o.d < d + 330.0 and o.safe == 0 and (s.t / 200 + p) % 2 == 0:
+		if o.lane == l and o.d > d + 90.0 and o.d < d + 330.0 and o.safe == 0 and (s.t / 200 + beat) % 2 == 0:
 			worth += 90.0   # go for the other one
 		if worth > top:
 			top = worth
 			best = l
-	if best != c.lane and s.t % 7 == p * 3:
+	if best != c.lane and s.t % 7 == beat * 3 % 7:
 		out |= Kit.UP if best < c.lane else Kit.DOWN
 	var ahead := _closed(c.lane, d, d + 300.0, p)
 	if ahead < 130.0 and ahead > 0.0 and best != c.lane:
 		out |= Kit.LEFT
-	elif ahead > 300.0 and (s.t / 50 + p * 3) % 5 != 0:
+	elif ahead > 300.0 and (s.t / 50 + beat * 3) % 5 != 0:
 		out |= Kit.GUARD
 	return out
 
@@ -481,26 +608,26 @@ func draw(c: CanvasItem) -> void:
 		if t.kind == "bump":
 			_speed_bump(c, t.d - cam)
 		elif t.kind == "hole":
-			_hole(c, _g(t.d - cam, LANES[t.lane]), t.n)
+			_hole(c, _g(t.d - cam, lane_y(t.lane)), t.n)
 	if s.line > 0.0:
 		_ramp(c, s.line - 250.0 - cam)
 		_finish_back(c, s.line - cam)
 	var order := []
 	for t in s.things:
 		if t.kind == "crate" and not t.broken and t.d < edge:
-			order.append([LANES[t.lane], 0, t])
+			order.append([lane_y(t.lane), 0, t])
 	for k in s.coins:
 		if k.d < edge:
-			order.append([LANES[k.lane] - 1.0, 1, k])
+			order.append([lane_y(k.lane) - 1.0, 1, k])
 	for b in s.bits:
 		order.append([float(b.y) + 1.0, 2, b])
-	for i in 2:
+	for i in _many():
 		order.append([float(s.carts[i].y) + 0.5, 3, i])
 	order.sort_custom(func(a, b): return a[0] < b[0])
 	for o in order:
 		match o[1]:
-			0: _crate(c, _g(o[2].d - cam, LANES[o[2].lane]), o[2].n)
-			1: _coin(c, _g(o[2].d - cam, LANES[o[2].lane]), o[2])
+			0: _crate(c, _g(o[2].d - cam, lane_y(o[2].lane)), o[2].n)
+			1: _coin(c, _g(o[2].d - cam, lane_y(o[2].lane)), o[2])
 			2: _bit_draw(c, o[2], cam)
 			3: _cart(c, o[2], cam)
 	if s.line > 0.0:
@@ -514,6 +641,11 @@ func draw(c: CanvasItem) -> void:
 			var u := Kit.ease_out(Kit.span(p.t, 0, 12))
 			var size := 22 if p.n < 100 else 38
 			Kit.text(c, str(p.n), at - Vector2(0, 34 * u), size, Color(Hero.CLOTH[p.who].lightened(0.45), 1.0 - Kit.span(p.t, 32, 46)))
+
+	if s.players > 2 and s.t < 100:          # everybody finds his own cart first
+		for k in s.carts.size():
+			var at := _g(s.carts[k].d - cam, s.carts[k].y) - Vector2(0, 150.0 + 6.0 * absf(sin(s.t * 0.12)))
+			Kit.shape(c, PackedVector2Array([at, at + Vector2(-13, -20), at + Vector2(13, -20)]), Hero.CLOTH[k])
 
 ## Hills and roofs of the lower town, far away: they hardly move.
 func _far(c: CanvasItem, cam: float) -> void:
@@ -652,7 +784,7 @@ func _road(c: CanvasItem, cam: float) -> void:
 	# lane marks
 	var m := fposmod(-cam, 120.0) - 120.0
 	for k in 10:
-		for y: float in [396.0, 440.0]:
+		for y: float in ([396.0, 440.0] if s.players < 4 else [385.0, 418.0, 451.0]):
 			var x := m + k * 120.0
 			c.draw_colored_polygon(PackedVector2Array([_g(x, y - 2), _g(x + 58, y - 2), _g(x + 56, y + 3), _g(x - 2, y + 3)]), Color(1.0, 0.88, 0.62, 0.75))
 	# low sun on the street: long streaks that run with the speed
@@ -664,9 +796,9 @@ func _road(c: CanvasItem, cam: float) -> void:
 func _speed_bump(c: CanvasItem, x: float) -> void:
 	# painted arrows on the ground come first
 	for k in 3:
-		for l in 3 if x - 250.0 + k * 44.0 < 970.0 else 0:
+		for l in _lanes() if x - 250.0 + k * 44.0 < 970.0 else 0:
 			var ax := x - 250.0 + k * 44.0
-			var y: float = LANES[l]
+			var y: float = lane_y(l)
 			c.draw_polyline(PackedVector2Array([_g(ax, y - 11), _g(ax + 20, y), _g(ax, y + 11)]), Color(1, 0.84, 0.3, 0.45 + 0.4 * absf(sin(s.t * 0.15 - k * 0.7))), 6.0)
 	if x > 1010.0:
 		return
@@ -732,8 +864,8 @@ func _ramp(c: CanvasItem, x: float) -> void:
 	for k in 7:
 		var u := k / 6.0
 		c.draw_line(_g(x - 130 + 160 * u, 357) - Vector2(0, 40 * u), _g(x - 114 + 160 * u, 488) - Vector2(0, 40 * u), Color("8a5534"), 3.0)
-	for l in 3:
-		var y: float = LANES[l]
+	for l in _lanes():
+		var y: float = lane_y(l)
 		for k in 2:
 			var ax := x - 86.0 + k * 40.0 + (y - 357) * 0.12
 			var up := Vector2(0, 13.0 + k * 10.0)
@@ -789,7 +921,7 @@ func _crowd(c: CanvasItem, cam: float) -> void:
 		if n % 2 == 0:
 			var w := sin(s.t * 0.34 + n) * 8.0
 			c.draw_line(hand + Vector2(0, 6), hand + Vector2(4, -34), Color("e4ae6c"), 4.0)
-			Kit.shape(c, PackedVector2Array([hand + Vector2(4, -36), hand + Vector2(36, -30 + w), hand + Vector2(4, -15)]), Hero.CLOTH[posmod(n / 2, 2)])
+			Kit.shape(c, PackedVector2Array([hand + Vector2(4, -36), hand + Vector2(36, -30 + w), hand + Vector2(4, -15)]), Hero.CLOTH[posmod(n / 2, _many())])
 
 # ---------------------------------------------------------------- drawing: the carts
 
@@ -822,6 +954,12 @@ func _bit_draw(c: CanvasItem, b: Dictionary, cam: float) -> void:
 
 ## Part k of cart `who`, in cart coordinates moved by `o`. 0 passenger, 1 mast, 2 nose, 3 front shell, 4 back shell, 5 front wheel.
 func _part(c: CanvasItem, who: int, k: int, o: Vector2) -> void:
+	if who == 2 and k < 5:
+		_part_fridge(c, k, o)
+		return
+	if who == 3 and k < 5:
+		_part_boat(c, k, o)
+		return
 	match k:
 		0:
 			if who == 0:   # a rubber duck on the rim
@@ -875,15 +1013,80 @@ func _part(c: CanvasItem, who: int, k: int, o: Vector2) -> void:
 		5:
 			_wheel(c, o + PARTS[5], 16.0, 0.4, 0.0, who)
 
+## The third cart: the door of an old fridge, laid on its side, with what stood in it.
+func _part_fridge(c: CanvasItem, k: int, o: Vector2) -> void:
+	match k:
+		0:    # a penguin of plaster, as they stand on every old fridge
+			Kit.shape(c, PackedVector2Array([o + Vector2(-66, -70), o + Vector2(-68, -92), o + Vector2(-60, -108), o + Vector2(-46, -108), o + Vector2(-38, -92), o + Vector2(-40, -70)]), Color("26304a"))
+			c.draw_colored_polygon(PackedVector2Array([o + Vector2(-58, -72), o + Vector2(-58, -92), o + Vector2(-50, -99), o + Vector2(-43, -90), o + Vector2(-44, -72)]), Color("fff6e4"))
+			Kit.shape(c, PackedVector2Array([o + Vector2(-44, -103), o + Vector2(-31, -99), o + Vector2(-44, -95)]), Color("ff9a2e"), 2.5)
+			c.draw_circle(o + Vector2(-49, -103), 2.4, Color.WHITE)
+		1:    # a shelf of wire with a carton of milk on it
+			for x: float in [-58.0, -48.0, -38.0]:
+				c.draw_line(o + Vector2(x, -62), o + Vector2(x, -122), Kit.INK, 7.0)
+				c.draw_line(o + Vector2(x, -62), o + Vector2(x, -122), Color("dfe8f2"), 3.0)
+			Kit.box(c, Rect2(o + Vector2(-64, -126), Vector2(32, 6)), Color("dfe8f2"), 2.5)
+			Kit.shape(c, PackedVector2Array([o + Vector2(-60, -126), o + Vector2(-60, -148), o + Vector2(-54, -158), o + Vector2(-42, -158), o + Vector2(-36, -148), o + Vector2(-36, -126)]), Color.WHITE)
+			c.draw_rect(Rect2(o + Vector2(-58, -143), Vector2(20, 9)), Color("4f9be8"))
+		2:    # the lamp of the fridge, still on
+			Kit.limb(c, o + Vector2(50, -52), o + Vector2(62, -52), 7, 7, Color("8b97ab"))
+			c.draw_circle(o + Vector2(74, -52), 19, Color(1.0, 0.95, 0.6, 0.35))
+			Kit.disc(c, o + Vector2(73, -52), 11, Color("fff3a6"))
+			c.draw_circle(o + Vector2(70, -56), 3.5, Color.WHITE)
+		3, 4:
+			var f := 1.0 if k == 3 else -1.0
+			var w := PackedVector2Array([o + Vector2(0, -74), o + Vector2(46 * f, -74), o + Vector2(57 * f, -66), o + Vector2(57 * f, -40), o + Vector2(47 * f, -31), o + Vector2(0, -31)])
+			Kit.shape(c, w, Color("9fe0cf"))
+			c.draw_colored_polygon(PackedVector2Array([o + Vector2(0, -43), o + Vector2(55 * f, -43), o + Vector2(47 * f, -33), o + Vector2(0, -33)]), Color("6db7a8"))
+			c.draw_line(o + Vector2(2 * f, -70), o + Vector2(44 * f, -70), Color("e3fff5"), 4.0)
+			if k == 3:    # the long handle
+				c.draw_line(o + Vector2(14, -55), o + Vector2(46, -55), Kit.INK, 11.0)
+				c.draw_line(o + Vector2(14, -55), o + Vector2(46, -55), Color("e8eef6"), 5.0)
+			else:         # and the magnets
+				Kit.disc(c, o + Vector2(-18, -57), 6, Color("ff5d6c"), 2.0)
+				Kit.disc(c, o + Vector2(-34, -61), 5, GOLD, 2.0)
+				Kit.box(c, Rect2(o + Vector2(-50, -57), Vector2(10, 9)), Hero.CLOTH[2], 2.0)
+
+## The fourth: half a boat, with its sail.
+func _part_boat(c: CanvasItem, k: int, o: Vector2) -> void:
+	match k:
+		0:    # a gull that does not want to get off
+			Kit.shape(c, PackedVector2Array([o + Vector2(-76, -84), o + Vector2(-58, -94), o + Vector2(-42, -92), o + Vector2(-38, -80), o + Vector2(-52, -72), o + Vector2(-64, -75)]), Color("f7f4ff"))
+			c.draw_line(o + Vector2(-72, -84), o + Vector2(-50, -82), Color("8e93b8"), 6.0)
+			Kit.disc(c, o + Vector2(-42, -98), 9, Color("f7f4ff"))
+			Kit.shape(c, PackedVector2Array([o + Vector2(-35, -101), o + Vector2(-20, -96), o + Vector2(-35, -93)]), Color("ffb02e"), 2.5)
+			c.draw_circle(o + Vector2(-39, -100), 2.2, Kit.INK)
+		1:    # the mast and a sail that beats
+			var beat := sin(s.t * 0.4) * 4.0
+			Kit.limb(c, o + Vector2(-46, -60), o + Vector2(-46, -164), 4, 3, WOOD)
+			Kit.shape(c, PackedVector2Array([o + Vector2(-50, -160), o + Vector2(-52, -98), o + Vector2(-92 + beat, -102), o + Vector2(-72 + beat * 1.5, -128)]), Color("fff4dc"))
+			c.draw_line(o + Vector2(-54, -114), o + Vector2(-84 + beat, -114), Hero.CLOTH[3], 7.0)
+		2:    # the bow post and its lantern
+			Kit.shape(c, PackedVector2Array([o + Vector2(48, -66), o + Vector2(84, -78), o + Vector2(74, -54), o + Vector2(58, -36), o + Vector2(48, -34)]), Color("e8508f"))
+			c.draw_line(o + Vector2(52, -62), o + Vector2(80, -73), Color("fff4dc"), 5.0)
+			Kit.disc(c, o + Vector2(66, -52), 4.5, Color("fff4dc"), 2.0)
+		3, 4:
+			var f := 1.0 if k == 3 else -1.0
+			var w := PackedVector2Array([o + Vector2(0, -68), o + Vector2(56 * f, -72), o + Vector2(54 * f, -54), o + Vector2(42 * f, -34), o + Vector2(0, -29)])
+			Kit.shape(c, w, Color("c23b77"))
+			c.draw_line(o + Vector2(0, -52), o + Vector2(51 * f, -55), Color("8a2656"), 3.0)
+			c.draw_line(o + Vector2(0, -41), o + Vector2(44 * f, -43), Color("8a2656"), 3.0)
+			c.draw_line(o + Vector2(0, -66), o + Vector2(55 * f, -70), Kit.INK, 11.0)
+			c.draw_line(o + Vector2(0, -66), o + Vector2(54 * f, -70), Color("fff4dc"), 6.0)
+
+const HUB := [Color("4b3144"), Color("7d4a2c"), Color("3f5a63"), Color("5a2742")]
+const RIM := [Color("c9d6ea"), Color("e2a35a"), Color("b8f0de"), Color("ffb3d3")]
+const INSIDE := [Color("8d87b8"), Color("5a2c22"), Color("e6f7f0"), Color("6e2247")]
+
 func _wheel(c: CanvasItem, at: Vector2, r: float, turn: float, wobble: float, who: int) -> void:
 	var tilt := Vector2(cos(wobble), sin(wobble) * 0.4)
 	var rim := PackedVector2Array()
 	for k in 13:
 		var a := TAU * k / 12.0
 		rim.append(at + Vector2(cos(a) * r * tilt.x + sin(a) * r * tilt.y * 0.3, sin(a) * r))
-	c.draw_colored_polygon(rim.slice(0, 12), Color("4b3144") if who == 0 else Color("7d4a2c"))
+	c.draw_colored_polygon(rim.slice(0, 12), HUB[who])
 	c.draw_polyline(rim, Kit.INK, 10.0)
-	c.draw_polyline(rim, Color("c9d6ea") if who == 0 else Color("e2a35a"), 4.0)
+	c.draw_polyline(rim, RIM[who], 4.0)
 	for k in 3:
 		var d := Vector2.from_angle(turn + PI * k / 3.0) * (r - 3)
 		d.x *= tilt.x
@@ -944,7 +1147,7 @@ func _cart(c: CanvasItem, i: int, cam: float) -> void:
 	c.draw_set_transform(Vector2.ZERO)
 
 func _shell_inside(c: CanvasItem, who: int, _gone: int) -> void:
-	c.draw_colored_polygon(PackedVector2Array([Vector2(-50, -78), Vector2(48, -78), Vector2(50, -60), Vector2(-52, -60)]), Color("8d87b8") if who == 0 else Color("5a2c22"))
+	c.draw_colored_polygon(PackedVector2Array([Vector2(-50, -78), Vector2(48, -78), Vector2(50, -60), Vector2(-52, -60)]), INSIDE[who])
 
 ## How much part n shakes: the next one to fall shakes more and more.
 func _rattle(k: Dictionary, n: int) -> Vector2:
@@ -1066,7 +1269,7 @@ func _ring_of_shame(c: CanvasItem, who: int, head: Vector2, t: float) -> void:
 	if slip > 0.5:   # the front half only: it hangs on his neck
 		ring = ring.slice(0, 10) if ring.size() > 10 else ring
 	c.draw_polyline(ring, Kit.INK, 13.0)
-	c.draw_polyline(ring, Color("c9d6ea") if who == 0 else Color("e2a35a"), 6.0)
+	c.draw_polyline(ring, RIM[who], 6.0)
 
 func make_sounds() -> Dictionary:
 	return {
