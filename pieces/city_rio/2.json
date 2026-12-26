@@ -1,0 +1,66 @@
+{
+ "city": "rio",
+ "panel": 2,
+ "defects": [
+  {
+   "kind": "faded double",
+   "box": [
+    0,
+    0,
+    245,
+    519
+   ],
+   "what": "each panel lay half transparent and mirrored over the other one, 80 px each way (260 px on the floor); solved back to the two clean drawings, then: the pink house has a whole window and a corner, the climbing flowers end in leaves, the wall of the shed begins"
+  },
+  {
+   "kind": "seam",
+   "box": [
+    0,
+    474,
+    23,
+    45
+   ],
+   "what": "the edge of the pavement is cut at the seam"
+  },
+  {
+   "kind": "mirrored copy",
+   "box": [
+    0,
+    519,
+    237,
+    205
+   ],
+   "what": "two road arrows over seam 1-2, both cut in the middle and once more mirrored and half faded, with the row of paint above them; the row of paint is solved back, the halves of arrows are clean tarmac"
+  },
+  {
+   "kind": "mirrored copy",
+   "box": [
+    1955,
+    519,
+    217,
+    205
+   ],
+   "what": "a road arrow and its mirror image over seam 2-3, and the row of paint above them; one run of clean tarmac"
+  },
+  {
+   "kind": "mirrored copy",
+   "box": [
+    2096,
+    482,
+    76,
+    37
+   ],
+   "what": "the stones of the curb are mirrored around seam 2-3"
+  },
+  {
+   "kind": "wrong light",
+   "box": [
+    2156,
+    16,
+    16,
+    63
+   ],
+   "what": "a teal band with hard edges across the sky behind the lamp; the blue runs through evenly"
+  }
+ ]
+}

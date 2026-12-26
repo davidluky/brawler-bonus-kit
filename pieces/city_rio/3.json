@@ -1,0 +1,56 @@
+{
+ "city": "rio",
+ "panel": 3,
+ "defects": [
+  {
+   "kind": "mirrored copy",
+   "box": [
+    0,
+    519,
+    235,
+    205
+   ],
+   "what": "a road arrow and its mirror image over seam 2-3, and the row of paint above them; one run of clean tarmac"
+  },
+  {
+   "kind": "faded double",
+   "box": [
+    1935,
+    519,
+    237,
+    205
+   ],
+   "what": "the paint of the road is half faded and doubled at the end of the street; clean tarmac"
+  },
+  {
+   "kind": "mirrored copy",
+   "box": [
+    0,
+    482,
+    60,
+    37
+   ],
+   "what": "the stones of the curb are mirrored around seam 2-3"
+  },
+  {
+   "kind": "wrong light",
+   "box": [
+    1,
+    15,
+    551,
+    64
+   ],
+   "what": "a teal band with hard edges across the sky behind the lamp; the blue runs through evenly"
+  },
+  {
+   "kind": "floating thing",
+   "box": [
+    1900,
+    29,
+    98,
+    54
+   ],
+   "what": "two torn pieces of ribbon float in the sky beside the golden sun; clean sky"
+  }
+ ]
+}

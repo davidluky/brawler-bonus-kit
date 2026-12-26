@@ -1,0 +1,36 @@
+{
+ "city": "rio",
+ "panel": 1,
+ "defects": [
+  {
+   "kind": "faded double",
+   "box": [
+    1911,
+    0,
+    261,
+    519
+   ],
+   "what": "each panel lay half transparent and mirrored over the other one, 80 px each way (260 px on the floor); solved back to the two clean drawings, then: the pink house has a whole window and a corner, the climbing flowers end in leaves, the wall of the shed begins"
+  },
+  {
+   "kind": "seam",
+   "box": [
+    2134,
+    474,
+    38,
+    45
+   ],
+   "what": "the edge of the pavement is cut at the seam"
+  },
+  {
+   "kind": "mirrored copy",
+   "box": [
+    1919,
+    519,
+    253,
+    205
+   ],
+   "what": "two road arrows over seam 1-2, both cut in the middle and once more mirrored and half faded, with the row of paint above them; the row of paint is solved back, the halves of arrows are clean tarmac"
+  }
+ ]
+}
