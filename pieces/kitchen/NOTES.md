@@ -89,3 +89,7 @@ place of the small trays.
 
 - The last throws later (`piece.gd` 135, with 167): the stove keeps throwing until half a second before it swells, and the throws of its last two seconds are always pans, so nothing new sits on a head after the stacks are served. Proof, 30 seeds with the bots, script outside the repository: from the last thing coming down to the pot landing, 3.0 to 3.6 s before, 1.7 to 2.1 s after with one player (3.3 to 3.8 s, now 2.0 s, with two); every hero still gets under the pot in time (30 of 30, 60 of 60).
 - The pot that got away (`piece.gd` 390 to 393): when nobody holds it, both make a small shrug (shoulders up, palms out, drawn by `_shrug`) for 46 ticks, then cheer. When it is held, the ending is as before. Proof: two films, the usual one (held) and one with a bot told for this film only to stay away from the pot; I looked at the shrug at full size.
+
+## Small repair
+
+- The shrug when the pot gets away: both elbows bent the wrong way, so an arm crossed the face. They now bend as in the kit's own fighter and in `coconuts` (`_shrug`, the last number of the two arm joints, 1 to -1). Only the drawing changed. Proof: the same ticks of the shrug side by side, before and after.
