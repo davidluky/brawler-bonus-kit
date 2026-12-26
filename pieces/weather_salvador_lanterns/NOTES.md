@@ -21,3 +21,10 @@ Light version: five lanterns (orange and pink in turns), already lit, with their
 - The four lanterns of the turned line are the only ones there: the rest of that line is never on screen in the film (the camera goes up to 480 px), so it carries no lanterns.
 - Next: a vendor's hand at the bottom of the pole, a second short line between the stalls, the lanterns lighting the flags just above them.
 - The sounds (a match, a soft puff, paper in the wind) were made by numbers and were not listened to.
+
+## Third round of repairs (cards/repairs_3.md)
+
+In the light version, where the lanterns are lit from the start, no match is heard and no lantern shivers. *Proof:* 700 ticks, 0 matches and no shiver (before 12 matches and a shiver of 0.055 radians); the normal version still has both. The one lantern that goes out later is still lit again with its match.
+
+Weak point: in the light version the first seconds now have almost no sound.
+`check` GREEN, film looked at (one picture every 2 seconds). Not played by hand, sounds not listened to.
