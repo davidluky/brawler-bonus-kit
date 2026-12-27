@@ -261,7 +261,7 @@ func _free_place() -> float:
 		var x: float = k.x + rand_float(230, 420)
 		var fine := x > 130.0 and x < 815.0
 		for other in s.capys:
-			if other.st in ["walk", "sit"] and x - other.x > -140.0 and x - other.x < 185.0:
+			if other.st in ["walk", "sit"] and x - other.x > -140.0 and x - other.x < 230.0:   # ahead far enough that it lands before the nose of one that walks on
 				fine = false
 		for o in s.things:
 			if absf(o.x - x) < 105.0:
@@ -328,14 +328,13 @@ func _blows() -> void:
 	for h in s.heroes:
 		if h.get("spent", -1) == h.swing:
 			continue
-		var hit: Dictionary = {}
+		var hit: Dictionary = {}   # one swing, one thing: the nearest one it reaches
 		for o in s.things:
 			if o.z > 70.0:
 				continue
 			var high := 95.0 if o.kind == "bike" else 70.0
-			if Hero.touches(h, o, o.x, o.y, _half(o) * 0.8, o.z, o.z + high) != "":
+			if (hit.is_empty() or absf(o.x - h.x) < absf(hit.x - h.x)) and Hero.touches(h, o, o.x, o.y, _half(o) * 0.8, o.z, o.z + high) != "":
 				hit = o
-				break
 		if hit.is_empty():
 			continue
 		h.spent = h.swing

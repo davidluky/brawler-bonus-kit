@@ -82,6 +82,11 @@ and a finale drawn closer to the middle of the screen.
 - The goose is `goose` when it stands, and `goose_angry` on the same ticks as the old hiss (head down, wings up) and in the air.
 - Rules untouched: the bot scores 1780, as before the change.
 
+## Repairs (nice to have)
+
+- A blow took the first thing of the list (`piece.gd` 333 to 339): now it takes the nearest one it reaches, as in `conveyor`. Proof, two things side by side 50 px apart in reach of one punch (branch and branch, branch and bike, goose and branch): with the far one first in the list the punch took the far one 3 times of 3, now the near one 3 of 3; with the near one first, the near one before and after.
+- A branch could land through the nose of a capybara that walked on under it (`piece.gd` 264): a new branch or goose now keeps 230 px ahead of every capybara (was 185). Proof, every branch landing in 30 seeds with bots: smallest distance from the nose of the nearest capybara behind it to its near edge, 1p -15 px (15 of 168 landed over a nose), now +22 px (0 of 161); 2p -22 px (20 of 181), now +18 px (0 of 178). Geese land in front of the nose in both (+0.6 px).
+
 ## Repairs (round 2)
 
 - A goose is only startled now (`piece.gd` `_blows`, lines 347 to 351 and 358 to 361): the blow still honks, drops ten
