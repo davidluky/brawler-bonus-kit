@@ -212,7 +212,7 @@ func draw(c: CanvasItem) -> void:
 		else:
 			_strike(c, one[2])
 	var age: int = s.t - s.hit_at
-	var spot := Vector2(b.x - b.dir * 60.0, b.y - 70.0) if b.st == "stranded" and b.t >= 30 else Vector2(b.x + b.dir * 26.0, b.y - 120.0)   # on her body, also lying
+	var spot := Vector2(b.x, b.y - 70.0) if b.st == "stranded" and b.t >= 30 else Vector2(b.x + b.dir * 26.0, b.y - 120.0)   # on her body, also lying
 	Kit.burst(c, spot, age, 40.0, GOLD if b.st == "stranded" else FOAM, s.hit_at)
 
 func _oval(at: Vector2, rx: float, ry: float, wob := 0.0) -> PackedVector2Array:
@@ -276,7 +276,7 @@ func _iara(c: CanvasItem, b: Dictionary) -> void:
 	var wet := _in_water(b)
 	if art[0] != "":
 		var recoil: float = maxf(b.flash - 2, 0.0) * 3.0
-		var at := Vector2(b.x - b.dir * recoil, b.y + SINK * wet)
+		var at := Vector2(b.x + b.dir * (_onto_box(b) - recoil), b.y + SINK * wet)
 		var tint := Color(3, 3, 3) if b.flash > 4 else Color.WHITE
 		if b.st == "defeat":
 			tint.a = 1.0 - Kit.span(t, 100, 130)
@@ -300,7 +300,7 @@ func _iara(c: CanvasItem, b: Dictionary) -> void:
 			_drops(c, Vector2(b.x, b.y), t, 100, 28)
 			if t >= 35:                     # stars over her head once she is down: hit her now
 				var head := _stranded_head(int(t) - 15)
-				head = Vector2(b.x - b.dir * head.x, b.y + head.y - 34.0)
+				head = Vector2(b.x + b.dir * (_onto_box(b) - head.x), b.y + head.y - 34.0)
 				for i in 4:
 					var a: float = t * 0.12 + i * TAU / 4
 					Kit.disc(c, head + Vector2(cos(a) * 40, sin(a) * 11), 6, GOLD, 2)
@@ -337,11 +337,18 @@ func _iara(c: CanvasItem, b: Dictionary) -> void:
 					c.draw_line(p + Vector2(6, 0), p + Vector2(6, -24), col, 4)
 					c.draw_line(p + Vector2(6, -24), p + Vector2(16, -18), col, 4)
 
+## The drawings of the fall and of the lying body lie far behind their point, but the box that takes the blows is on it.
+## So the picture alone comes forward while she falls, until her face and chest are on the box. The rules never read this.
+func _onto_box(b: Dictionary) -> float:
+	return LYING * Kit.ease_io(Kit.span(b.t, 14, 35)) if b.st == "stranded" else 0.0
+
 ## Her face in the stranded drawing, as far behind the point under her as it is, and up (measured on the frames).
 func _stranded_head(tick: int) -> Vector2:
 	if tick < 44 or (tick >= 84 and tick < 94):
 		return Vector2(148, -76)            # lying back
 	return Vector2(93, -122)                # sitting up on her hands
+## How far forward the lying drawing goes: her face is then 38 px behind the middle of the box lying, 17 in front sitting.
+const LYING := 110.0
 ## The hand on her chest in the song drawing, looking right, from the point under her.
 const HEART := Vector2(52, -150)
 
