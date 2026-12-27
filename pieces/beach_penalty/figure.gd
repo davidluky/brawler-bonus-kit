@@ -103,7 +103,7 @@ static func front(c: CanvasItem, at: Vector2, p: Dictionary, slot: int, mood: St
 		var foot_up: Vector2 = e[1]
 		var foot := _v(foot_up)
 		var top := hip + side * 9.0 * k
-		var knee := Kit.joint(top, foot, 42, 42, -k)
+		var knee := Kit.joint(top, foot, 42, 42, k)      # knees point outwards
 		Kit.limb(c, top, knee, 14, 11, cloth.darkened(0.35))
 		Kit.limb(c, knee, foot, 10, 8, SKIN.darkened(0.08))
 		Kit.limb(c, foot, foot + Vector2(7 * k, 3), 8, 6, SKIN)
