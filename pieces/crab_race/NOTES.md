@@ -72,3 +72,30 @@ kinds of shell.
 
 - A dead heat went to player 1 (`piece.gd` 90, 155): `s.first` is 2 when both cross the line on the same tick, or when the time runs out with both at the same distance; then both get the 200 of the winner, both crabs dance, each in its own lane, and nobody is carried off (`_won`, `_ending`). Proof, one forced dead heat (both 3 px before the ribbon at the same speed): before `first` 0, scores 417 and 317, one crab dancing; now `first` 2, 417 and 417, two dancing. The same at the time limit with both level: before `first` 0, now 2.
 - The ring was gold from 10 to 16 ticks, but full speed is 9 to 12 (`piece.gd` 677 with 175, 186): the ring is now gold exactly on the frames where a tap gives full speed (`_gold`: a tap on the next tick comes after since + 1 ticks). Proof, by gap between taps: full speed 9 to 12; gold on the frame before the tap, before 11 to 17, now 9 to 12.
+
+## Second pass
+
+A player would say: **"I cannot see which crab is mine, or which claw to tap."**
+
+| line | before | after |
+|---|---|---|
+| 1 clear | 0 (0-2 s, one creature with many legs) | 1 (0-2 s) |
+| 2 announced | 1 (2.2 s, white rings over each other) | 1 (2.5 s, 8 s) |
+| 4 weight | 1 (4.0 s) | 1 (4.2 s) |
+| 10 real things | 1 (3 s, silhouettes merge) | 2 (1 s) |
+| 11 the end | 1 (19.5-21 s) | 2 (19-21 s) |
+| **total** | **4** | **7** |
+
+Three changes:
+
+1. **Two lanes that are really two.** They lie 90 px apart instead of 52, and are staggered like a running track, so the far crab stands further to the right and both riders can be seen. Each lane gets its own shell.
+2. **The ring has the colour of its rider** and turns gold on the right moment; it is smaller, so it no longer covers the claw.
+3. **A finish.** The game stops for a moment, the ribbon tears into two halves that whip away, and the crab of the winner throws its rider up in a somersault and catches him, again and again. Trips and waves got a short stop too, and the wave climbs slowly at first.
+
+The marks were given by a fresh agent (Claude) that had not worked on the piece. It got the old and the new film under neutral letters, without being told which was which. It saw pictures only: nobody has listened to the sound or played with a keyboard.
+
+In 60 games of two automatic players the far lane now wins 21, the near lane 36, with 3 dead heats. It was 6 to 54.
+
+Tried and thrown away: the stagger without shells for both lanes (the far lane won 51 of 60), and letting both crabs flee into the high lane (the near lane won 59 of 60).
+
+Still weak: when the crabs run level, the claw and ring of one still cross the rider of the other (10 s, 18.5 s). The rings do not say which button to press. The near lane is still a little better.

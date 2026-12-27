@@ -15,8 +15,10 @@ extends "res://kit/piece.gd"
 ##   ~14  last leg: whoever is behind feels the wind in the back, the two come together at the ribbon.
 ##   end  the winner's crab dances with its claws up. The loser's crab walks off with its rider held by the seat of the shorts.
 const Rider := preload("res://pieces/crab_race/rider.gd")
-const LEFT_X := 118.0
-const LEG := 724.0
+const LEFT_X := 180.0
+const LEG := 724.0             # one length of the course, in steps
+const SPAN := 600.0            # and how wide it is on the screen
+const SLANT := 1.3            # the lanes are staggered, like on a running track: the far crab stands further to the right
 const GOAL := LEG * 3.0
 const START := 72
 const PLAY := 28 * 60
@@ -24,8 +26,8 @@ const ENDING := 160
 const BEST := 12.0             # ticks between two taps for full speed
 const TRIP := 52
 const GULL_AT := LEG * 1.42
-const HIGH := 404.0
-const LOW := 474.0
+const HIGH := 392.0
+const LOW := 482.0
 const SHELL := [Color("3f7fd6"), Color("e4502f")]
 const BELLY := [Color("bfe0f2"), Color("ffcf9a")]
 const SAND := Color("f0c78d")
@@ -38,22 +40,34 @@ func info() -> Dictionary:
 func start() -> void:
 	s.r = []
 	for i in 2:
-		s.r.append({"d": 0.0, "v": 0.0, "x": LEFT_X, "y": 414.0 if i == 0 else 466.0, "last": 0, "next": 0, "since": 40, "knot": 0.0, "trip": 0,
+		s.r.append({"d": 0.0, "v": 0.0, "x": LEFT_X, "y": 394.0 if i == 0 else 480.0, "ly": 0.0, "last": 0, "next": 0, "since": 40, "knot": 0.0, "trip": 0,
 			"burst": 0, "wash": 0.0, "gull": 0, "gt": 0, "snaps": 0, "ex": 0.0, "ev": 0.0, "bob": 0.0, "bv": 0.0, "hit": [99, 99], "done": -1,
 			"face": 1.0, "gap": 13, "want": 440.0, "good": 0, "roll": 0.0})
+	for r in s.r:
+		r.ly = r.y
+		r.x = _lane_x(0.0, r.y)
 	s.rival = 0
 	s.wave = 0            # ticks of the wave: 0 none, 1..50 it draws back, ..86 climbs, ..150 slides back
 	s.wave_in = 190
-	s.shells = [{"x": 420.0, "y": 456.0, "t": 0, "on": true}]
+	s.shells = [{"x": 480.0 + (437.0 - HIGH) * SLANT, "y": HIGH + 4.0, "t": 0, "on": true}, {"x": 480.0 + (437.0 - LOW) * SLANT, "y": LOW - 4.0, "t": 0, "on": true}]      # one for each lane
 	s.bits = []
 	s.pops = []
 	s.first = -1
 	s.over = 0
+	s.hold = 0
+	s.torn = 99            # ticks since the ribbon broke
+	s.torn_y = 440.0
 	s.posts = [0.0, 0.0]
 	s.prints = []
 
 func tick(inputs: Array) -> void:
+	if s.hold > 0:         # a knot, a wave, the ribbon: everything stands still for a moment
+		s.hold -= 1
+		return
 	_small_things()
+	for r in s.r:
+		r.x += (r.y - r.ly) * -SLANT if s.over == 0 and r.done < 0 else 0.0
+		r.ly = r.y
 	if s.t < START:
 		if s.t % 24 == 1:
 			play("count")
@@ -76,7 +90,8 @@ func tick(inputs: Array) -> void:
 		_race(i, inputs[i] if i < s.players else _think(i))
 	var a: Dictionary = s.r[0]
 	var b: Dictionary = s.r[1]
-	if absf(a.x - b.x) < 120.0 and absf(a.y - b.y) < 44.0:   # two crabs do not fit in one lane
+	var room := 42.0 if s.wave > 0 and s.wave < 110 else 82.0      # two crabs do not fit in one lane; from the wave both may flee
+	if absf(a.x - b.x) < 200.0 and absf(a.y - b.y) < room:
 		var push := 1.6 if a.y > b.y else -1.6
 		a.y = clampf(a.y + push, HIGH, LOW)
 		b.y = clampf(b.y - push, HIGH, LOW)
@@ -138,7 +153,7 @@ func _race(i: int, input: int) -> void:
 		r.wash = maxf(r.wash - 0.03, 0.0)
 	var before := int(r.d / LEG)
 	r.d = clampf(r.d + speed, LEG * before if speed < 0.0 else 0.0, GOAL)
-	r.x = _x_of(r.d)
+	r.x = _lane_x(r.d, r.y)
 	if int(r.d / LEG) > before and r.d < GOAL:   # a post: slap it and run the other way
 		s.posts[before % 2] = 1.0
 		play("post")
@@ -157,9 +172,13 @@ func _race(i: int, input: int) -> void:
 			s.first = 2
 		elif s.first < 0:
 			s.first = i
+			s.hold = 9
+			s.torn = 0
+			s.torn_y = r.y
+			r.bv = 7.0
 			play("ribbon")
 			for n in 3:
-				s.pops.append({"x": 842.0, "y": 380.0 + n * 45.0, "t": -4 * n, "big": 60.0, "gold": true})
+				s.pops.append({"x": r.x + 40.0, "y": r.y - 40.0 - n * 34.0, "t": -4 * n, "big": 90.0, "gold": true})
 		else:
 			play("post")
 
@@ -195,6 +214,7 @@ func _tap(i: int, r: Dictionary, pressed: int) -> void:
 	if r.knot >= 2.6:
 		r.knot = 0.0
 		r.trip = TRIP
+		s.hold = 6
 		r.good = 0
 		play("trip")
 		_spray(r.x, r.y, 14, _way(r) * 3.0)
@@ -217,7 +237,10 @@ func _way(r: Dictionary) -> float:
 
 func _x_of(d: float) -> float:
 	var u := fposmod(d, LEG * 2.0)
-	return LEFT_X + (u if u <= LEG else LEG * 2.0 - u)
+	return LEFT_X + (u if u <= LEG else LEG * 2.0 - u) * SPAN / LEG
+
+func _lane_x(d: float, y: float) -> float:
+	return _x_of(d) + (437.0 - y) * SLANT
 
 func _springs(r: Dictionary) -> void:
 	r.ev += (-r.ex * 0.12) - r.ev * 0.14 - clampf(r.v * _way(r) - r.roll, -1.0, 1.0) * 1.2
@@ -244,16 +267,16 @@ func _sea() -> void:
 			if r.done < 0 and r.y > edge + 14.0 and r.y > 434.0 and r.wash <= 0.0 and s.wave < 92:
 				r.wash = 1.0
 				r.v *= 0.3
-				r.bv = 5.0
-				_spray(r.x, r.y, 10, 0.0)
+				r.bv = 7.0
+				s.hold = 4
+				_spray(r.x, r.y, 18, 0.0)
 				play("splash")
 	if s.wave == 96:   # it leaves shells
 		s.shells = s.shells.filter(func(k): return k.on)
-		for n in 2:
-			if s.shells.size() < 5:
-				s.shells.append({"x": rand_float(210, 760), "y": rand_float(452, 472), "t": 0, "on": true})
-		if rand_int(1, 2) == 1:
-			s.shells.append({"x": rand_float(260, 700), "y": rand_float(408, 420), "t": 0, "on": true})
+		var x := rand_float(250.0, 710.0)      # one for each lane, side by side: nobody gets more than the other
+		for y: float in [HIGH + 6.0, LOW - 6.0]:
+			if s.shells.size() < 6:
+				s.shells.append({"x": x + (437.0 - y) * SLANT, "y": y, "t": 0, "on": true})
 	if s.wave >= 165:
 		s.wave = 0
 		s.wave_in = rand_int(80, 130)
@@ -266,7 +289,7 @@ func _water() -> float:
 	if t < 50.0:
 		return 512.0 + 26.0 * Kit.ease_io(Kit.span(t, 0, 40))
 	if t < 86.0:
-		return lerpf(538.0, 440.0, Kit.ease_out(Kit.span(t, 50, 86)))
+		return lerpf(538.0, 440.0, Kit.ease_io(Kit.span(t, 46, 88)))      # slowly first: one sees it come
 	return lerpf(440.0, 512.0, Kit.ease_io(Kit.span(t, 90, 165)))
 
 func _spray(x: float, y: float, n: int, vx: float) -> void:
@@ -286,6 +309,7 @@ func _small_things() -> void:
 	s.pops = s.pops.filter(func(p): return p.t < 20)
 	for k in s.shells:
 		k.t += 1
+	s.torn = mini(int(s.torn) + 1, 99)
 	for i in 2:
 		s.posts[i] *= 0.94
 	for r in s.r:
@@ -304,8 +328,8 @@ func _ending() -> void:
 		w.x = lerpf(w.x, 640.0 if s.first < 2 else 450.0 + 230.0 * i, 0.05)
 		w.y = lerpf(w.y, 466.0 if s.first < 2 else 414.0 + 52.0 * i, 0.06)
 		w.v = 1.6 * sin(s.over * 0.16)
-		if s.over % 20 == 0:
-			w.bv = 5.0
+		if s.over % 46 == 24 or s.over % 46 == 22:
+			w.bv = 7.0
 			if i == 0 or s.first < 2:
 				play("snap")
 	if s.first < 2:   # the loser's crab walks off with its rider
@@ -347,7 +371,7 @@ func _think(p: int) -> int:
 		if k.on and (k.x - r.x) * _way(r) > 0.0 and absf(k.x - r.x) < 330.0:
 			want = k.y
 	if s.wave > (24 if p == 0 else 40) and s.wave < 100:
-		want = 408.0
+		want = HIGH if p == 0 else 420.0
 	if absf(want - r.y) > 4.0:
 		out |= Kit.DOWN if want > r.y else Kit.UP
 	return out
@@ -442,7 +466,7 @@ func _shore(y: float, k: float, high: float) -> PackedVector2Array:
 
 ## The two posts of the turn: a parasol pole with a buoy that swings when it is slapped.
 func _post(c: CanvasItem, i: int) -> void:
-	var x := LEFT_X - 74.0 if i == 1 else LEFT_X + LEG + 74.0
+	var x := LEFT_X - 138.0 if i == 1 else LEFT_X + SPAN + 142.0
 	var lean: float = s.posts[i] * sin(s.t * 0.5) * 0.25
 	var foot := Vector2(x, 392)
 	Kit.shadow(c, foot, 90)
@@ -475,8 +499,8 @@ func _ribbon(c: CanvasItem, back: bool) -> void:
 		last = last or r.d > LEG * 2.0
 	if not last:
 		return
-	var a := Vector2(850, 388)
-	var b := Vector2(832, 490)
+	var a := Vector2(LEFT_X + SPAN + 142, 382)
+	var b := Vector2(LEFT_X + SPAN - 6, 496)
 	if back:
 		_flag(c, a)
 		return
@@ -487,6 +511,19 @@ func _ribbon(c: CanvasItem, back: bool) -> void:
 			line.append(a.lerp(b, i / 8.0) + Vector2(5 * sin(s.t * 0.15 + i), -62 + 10 * Kit.swell(i / 8.0)))
 		c.draw_polyline(line, Kit.INK, 13)
 		c.draw_polyline(line, Color("ff5f8a"), 8)
+	elif s.torn < 60:                          # torn: the two halves whip away and fall
+		var t: float = s.torn
+		var cut := clampf((float(s.torn_y) - a.y) / (b.y - a.y), 0.15, 0.85)
+		for half in 2:
+			var root := a if half == 0 else b
+			var end := a.lerp(b, cut)
+			var line := PackedVector2Array()
+			for i in 8:
+				var u := i / 7.0
+				var fly := Vector2(120.0 * Kit.ease_out(t / 26.0) * u, 34 * u * sin(u * 5.0 - t * 0.35) - 40 * u * Kit.swell(clampf(t / 26.0, 0, 1)) + 58 * u * Kit.ease_in(Kit.span(t, 16, 50)))
+				line.append(root.lerp(end, u * (1.0 - 0.5 * Kit.span(t, 10, 40))) + Vector2(0, -62) + fly)
+			c.draw_polyline(line, Kit.INK, 13)
+			c.draw_polyline(line, Color("ff5f8a"), 8)
 
 func _flag(c: CanvasItem, at: Vector2) -> void:
 	Kit.shadow(c, at, 30)
@@ -515,7 +552,7 @@ func _gull(c: CanvasItem, i: int) -> void:
 	if r.gull == 0 or r.gull == 2 and r.gt > 70:
 		return
 	var way := -1.0
-	var spot := Vector2(_x_of(GULL_AT), r.y - 2.0)
+	var spot := Vector2(_lane_x(GULL_AT, r.y), r.y - 2.0)
 	var t: float = r.gt
 	var lift := 0.0
 	var flap := 0.0
@@ -690,8 +727,9 @@ func _claws(c: CanvasItem, r: Dictionary, i: int, body: Vector2, tilt: float, ta
 			var u := Kit.span(r.since, 0, BEST)
 			var at := hand + Vector2(side * 6, -18)
 			var ready := _gold(r.since)
-			c.draw_arc(at, 58 - 24 * u, 0, TAU, 26, Kit.INK, 9)
-			c.draw_arc(at, 58 - 24 * u, 0, TAU, 26, GOLD if ready else Color.WHITE, 5 if ready else 4)
+			var tone: Color = GOLD if ready else Hero.CLOTH[i]
+			c.draw_arc(at, 42 - 17 * u, 0, TAU, 26, Kit.INK, 10)
+			c.draw_arc(at, 42 - 17 * u, 0, TAU, 26, tone, 6)
 
 func _rider(c: CanvasItem, r: Dictionary, i: int, body: Vector2, tilt: float, trip: float, wins: bool) -> void:
 	var p := Rider.seat(1.5 * sin(s.t * 0.09 + i))
@@ -738,6 +776,12 @@ func _rider(c: CanvasItem, r: Dictionary, i: int, body: Vector2, tilt: float, tr
 		look.face = "shock"
 	elif r.knot > 1.3:
 		look.face = "strain"
+	if wins and s.over > 24:                       # hop! the crab throws its rider, and catches him again
+		var u := fposmod((s.over - 24) / 46.0, 1.0)
+		at.y -= 150.0 * 4.0 * u * (1.0 - u)
+		turn = TAU * Kit.ease_io(Kit.span(u, 0.12, 0.88))
+		p.foot_a = p.foot_a.lerp(Vector2(24, -34), 0.6 * Kit.swell(u))
+		p.foot_b = p.foot_b.lerp(Vector2(-24, -34), 0.6 * Kit.swell(u))
 	Rider.paint(c, at, signf(r.face + 0.001), p, look, turn, Vector2(clampf(absf(r.face), 0.3, 1.0), 1.0))
 	if r.trip == 0 and r.burst == 0 and s.over == 0 and r.wash <= 0.0 and r.gull != 1:   # the reins go from the hands to the front of the shell
 		var hand := at + Vector2(p.hand_a.x * r.face, -p.hand_a.y)
