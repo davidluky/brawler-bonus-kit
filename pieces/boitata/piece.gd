@@ -58,6 +58,8 @@ func start() -> void:
 	s.swap_at = 164       # tick of the last change between the two bodies (the entrance changes on 164)
 	s.swap_pos = Vector2(690, 440)
 	s.face = -1.0
+	s.slip = 0.0          # after a lunge: how far the drawn body still is from its place, in px
+	s.born = 9999.0       # how far the head has gone since the chain was born: only so much of it is out of the fire
 	s.slid = 0.0          # px slid along the street, for the loop of slither
 	s.roll = 60.0         # 0: slithering, 56 and more: rolled up
 	s.dazed = "lunge"     # what came before the stun: lunge (lies stretched out) or eight (dizzy)
@@ -217,6 +219,13 @@ func boss_tick() -> void:
 func _keep(b: Dictionary, was: Vector2) -> void:
 	s.face = move_toward(s.face, float(b.dir), 0.15)
 	var step := Vector2(b.x, b.y) - was
+	s.born += step.length()
+	if (b.st == "stun" and s.dazed == "lunge") or (b.st == "lunge" and s.again == 1 and b.t < 16):
+		s.slip = -b.dir * LATE
+	elif s.slip != 0.0:                        # the last part of the way home he slithers
+		s.slip = move_toward(s.slip, 0.0, 5.5)
+		s.slid += 5.5
+		s.roll = 0.0
 	if b.st == "idle" or (b.st == "phase" and b.t >= 39):
 		if step.length() > (1.4 if s.roll > 0.0 else 0.7):
 			s.roll = maxf(s.roll - 2.0, 0.0)
@@ -232,6 +241,7 @@ func _keep(b: Dictionary, was: Vector2) -> void:
 		s.swap_pos = Vector2(b.x - signf(s.face) * 100.0, b.y)
 		if want:
 			_coil_trail(b)
+			s.born = 40.0
 
 ## The chain is born rolled up where the drawing was: the oldest points of the path spiral inward, the newest end at the head.
 func _coil_trail(b: Dictionary) -> void:
@@ -286,6 +296,7 @@ func _wall() -> void:
 	b.dir = 1 if s.side < 0.0 else -1
 	go("sweep")
 	s.trail.clear()
+	s.born = 9999.0
 	for i in range(int(LONG / GRAIN) + 3, -1, -1):
 		s.trail.append(Vector2(x, 372.0 + i * GRAIN))
 	_to(x, 370.0)
@@ -493,7 +504,9 @@ func _beat(t: int, hit: int, warn: int) -> int:
 	return hit * t / warn if t < warn else hit + t - warn
 
 const STUCK := [366.0, 375.0, 379.0, 382.0, 384.0, 386.0, 388.0]   # px from the floor point of the drawing to the teeth
-const RECOVER := [388.0, 362.0, 301.0, 204.0]
+const LUNGE := [[0, 38, 64.0], [6, 40, 277.0], [14, 42, 316.0], [20, 44, 361.0], [25, 50, 363.0]]   # from this tick of the danger: tick of the drawing, px to its teeth
+const PULL := 77.0      # tick of the stun where the body begins to pull itself up to the head
+const LATE := 110.0     # px it still has to slither when the free movement begins
 const STRETCH := 1.12   # the drawn lunge reaches 366 px, the danger about 410
 
 ## The move of art/bosses/boitata, its tick, the floor point and the width. The rules never read this.
@@ -516,15 +529,23 @@ func _art(b: Dictionary) -> Array:
 			return _roam(at)
 		"lunge":
 			if s.again == 1 and t < 16:          # phase 3, the second lunge: the body pulls itself up behind the head
-				return ["recover", t, _teeth(b, RECOVER[mini(t / 4, 3)]), STRETCH]
-			var tick := _beat(t, 38, 42) if t <= 42 else 38 + (t - 42) * 12 / 28
-			return ["lunge", tick, Vector2(s.mid.x, b.y), STRETCH]
+				return _pulled(b, t / 16.0)
+			if t <= 42:
+				return ["lunge", _beat(t, 38, 42), Vector2(float(s.mid.x) + float(s.slip), b.y), STRETCH]
+			# the teeth travel with the danger: each picture is shown when the danger gets there, and stretched to it
+			var now: Array = LUNGE[0]
+			for one in LUNGE:
+				if t - 42 >= one[0]:
+					now = one
+			var teeth: float = (b.x - float(s.mid.x)) * dir + 46.0 + 30.0 * (1.0 - Kit.span(t, 42, 70))
+			var wide := clampf(teeth / float(now[2]), 0.6, STRETCH)
+			return ["lunge", now[1], Vector2(float(s.mid.x) + dir * (teeth - float(now[2]) * wide), b.y), wide]
 		"stun":
 			if s.dazed == "eight":
 				return ["dizzy", t, at, 1.0]
-			if t < 89:
+			if t < int(PULL):
 				return ["stuck", t, _teeth(b, STUCK[mini(t / 5, 6)]), STRETCH]
-			return ["recover", t - 89, _teeth(b, RECOVER[mini((t - 89) / 4, 3)]), STRETCH]
+			return _pulled(b, Kit.span(t, PULL, 105.0))
 		"embers":
 			return ["embers", _beat(t, 38, 54), at, 1.0]
 		"glare":                                 # for now: embers held on 24, head high
@@ -538,8 +559,14 @@ func _art(b: Dictionary) -> Array:
 func _teeth(b: Dictionary, reach: float) -> Vector2:
 	return Vector2(b.x + b.dir * (46.0 - reach * STRETCH), b.y)
 
+## The body pulls itself up behind the head, u from 0 to 1, and stops LATE px short of its place.
+func _pulled(b: Dictionary, u: float) -> Array:
+	var way := lerpf(-388.0, -LATE, Kit.ease_io(u))
+	return ["recover", int(u * 15.9), Vector2(b.x + b.dir * way, b.y), lerpf(STRETCH, 1.0, u)]
+
 ## Free movement: slither while it slides, coil when it stops, idle once rolled up; uncoils fast when it leaves.
 func _roam(at: Vector2) -> Array:
+	at.x += s.slip
 	if s.roll >= 56.0:
 		return ["idle", s.t, at, 1.0]
 	if s.roll > 0.0:
@@ -759,6 +786,8 @@ func _at(j: Vector3, r: float) -> Vector2:
 
 ## How strongly a joint burns: low when tired, out when beaten.
 func _heat(b: Dictionary, i: int) -> float:
+	if i * GAP > s.born:              # not out of the fire yet: the joints come one by one along the path
+		return 0.0
 	if s.over == "win":
 		return 1.0 - Kit.span(b.t, 22 + (JOINTS - i) * 2.5, 34 + (JOINTS - i) * 2.5)
 	if b.st == "stun":
@@ -837,9 +866,10 @@ func _body(c: CanvasItem, b: Dictionary, body: Array, from: float, to: float) ->
 			c.draw_line(p + Vector2(0, r * 0.52), q + Vector2(0, r * 0.52), Color("5a4048").lerp(BELLY, heat), r * 0.86)
 			c.draw_line(p + Vector2(0, r * 0.88), q + Vector2(0, r * 0.88), Color("352733").lerp(BELLY.darkened(0.35), heat), r * 0.22)
 		if r > 8.0:                     # a row of scales, and a seam across the belly
-			for k in 2:
-				var o := p + Vector2(r * (0.5 * k - 0.25), -r * 0.12)
-				c.draw_arc(o, r * 0.32, 0.2, PI - 0.2, 5, Color("2c2630").lerp(DEEP, heat), 2.5)
+			for k in 3:                   # plates like those of the drawings: a dark rim, a lit face, laid like tiles
+				var o := p + Vector2(r * (0.34 if k == 1 else -0.12), r * (-0.62 + 0.36 * k))
+				c.draw_circle(o, r * 0.33, Color("2c2630").lerp(DEEP, heat))
+				c.draw_circle(o + Vector2(0, -r * 0.06), r * 0.26, (Color("5a4a56").lerp([SHINE, SCALE.lightened(0.12), SCALE][k], heat)) if not (white and i < 9) else Color.WHITE)
 			c.draw_line(p + Vector2(-r * 0.12, r * 0.15), p + Vector2(-r * 0.05, r * 0.95), Color("352733").lerp(BELLY.darkened(0.4), heat), 2.0)
 
 func _head(c: CanvasItem, b: Dictionary, body: Array) -> void:
@@ -928,6 +958,7 @@ func _head(c: CanvasItem, b: Dictionary, body: Array) -> void:
 	c.draw_polyline(PackedVector2Array([Vector2(-32, -9), Vector2(-21, -23), Vector2(-1, -32), Vector2(17, -29)]), lit, 7.0)
 	c.draw_line(Vector2(36, -16), Vector2(56, -12), lit, 5.0)
 	c.draw_line(Vector2(-8, 6), Vector2(62, 2), skin.darkened(0.45), 3.0)
+	c.draw_polyline(PackedVector2Array([Vector2(-6, 9), Vector2(30, 7), Vector2(63, 4)]), jaw_col, 5.0)
 	Kit.shape(c, PackedVector2Array([Vector2(46, 5), Vector2(53, 25), Vector2(60, 4)]), Color("fff1d6"), 2.5)
 	Kit.shape(c, PackedVector2Array([Vector2(26, 8), Vector2(31, 20), Vector2(37, 7)]), Color("fff1d6"), 2.5)
 	c.draw_circle(Vector2(61, -7), 3.0, Kit.INK)
@@ -938,17 +969,24 @@ func _head(c: CanvasItem, b: Dictionary, body: Array) -> void:
 	else:
 		var white_hot := Kit.span(eye, 1.05, 1.6)
 		var rr := 13.0 * maxf(eye, 0.75)
-		c.draw_circle(o, rr + 3.5, Kit.INK)
+		if white_hot <= 0.0:              # the eye of the drawings: narrow, slanted, white, angry
+			var slit := PackedVector2Array([o + Vector2(-15, -5), o + Vector2(2, -4), o + Vector2(17, 3), o + Vector2(8, 7), o + Vector2(-8, 5)])
+			Kit.shape(c, slit, Color("fff8dc"), 3.5)
+			rr = 0.0
+		c.draw_circle(o, rr + 3.5 if rr > 0.0 else 0.0, Kit.INK)
 		c.draw_circle(o, rr, EYE.lerp(Color.WHITE, white_hot))
-		if eye < 0.75:
+		if eye < 0.75 and rr > 0.0:
 			c.draw_line(o + Vector2(-13, -7), o + Vector2(13, -7), skin.darkened(0.25), 11.0)
-		if white_hot < 0.7:
-			c.draw_line(o + Vector2(3, -8), o + Vector2(3, 8), Color("7a1230"), 6.0)
-		else:
+		if white_hot >= 0.7:
 			for i in 6:
 				var a: float = i * TAU / 6.0 + s.t * 0.15
 				c.draw_line(o + Vector2(cos(a), sin(a)) * (rr + 6.0), o + Vector2(cos(a), sin(a)) * (rr + 20.0 + 6.0 * sin(s.t * 0.9 + i)), Color.WHITE, 3.0)
-	c.draw_line(o + Vector2(-16, -17), o + Vector2(18, -9), Kit.INK, 6.0)
+	if eye > 1.05:
+		c.draw_line(o + Vector2(-16, -17), o + Vector2(18, -9), Kit.INK, 6.0)
+	else:                                 # the burning brow
+		Kit.shape(c, PackedVector2Array([o + Vector2(-20, -13), o + Vector2(-4, -15), o + Vector2(20, -3), o + Vector2(18, 2), o + Vector2(-3, -7), o + Vector2(-18, -6)]), FLAME[0].lightened(0.1), 3.0)
+	for q: Vector2 in [Vector2(-24, -4), Vector2(-15, 4), Vector2(-28, 6), Vector2(34, -8), Vector2(46, -4)]:
+		c.draw_arc(q, 6.0, 0.1, PI - 0.1, 6, DEEP, 2.5)
 	c.draw_set_transform(Vector2.ZERO)
 	if b.st == "stun" and s.over == "":
 		for i in 5:
