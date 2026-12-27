@@ -71,7 +71,7 @@ func info() -> Dictionary:
 func start() -> void:
 	s.sd = []
 	for side in 2:
-		s.sd.append({"st": "wait", "t": WAIT - 6 - side * 4, "cook": 0.0, "charge": 0.0, "held": false, "toss": 99, "hop": 0,
+		s.sd.append({"st": "wait", "t": WAIT - 8, "cook": 0.0, "charge": 0.0, "held": false, "toss": 99, "hop": 0,
 			"recoil": 0, "plate": 0, "hats": [], "fly": {}, "made": 0, "turns": 0, "hot": 0})
 	s.crumbs = []
 	s.splats = []
@@ -79,6 +79,8 @@ func start() -> void:
 	s.hold = 0
 	s.win = -2       # -2 not yet, -1 a draw, 0 or 1 the side that won
 	s.luck = rand_int(0, 9999)
+	s.rung = false
+	s.tock = PLAY - 300   # the next second to be heard at the end
 	s.rival = 0
 	s.rplan = [0.6, 0, 0.0, 12]
 	s.heroes[0].x = CX[0] - 40.0
@@ -132,9 +134,11 @@ func tick(inputs: Array) -> void:
 		if s.win == -2:
 			input = inputs[side] if side < s.players else _brain(side, true)
 		_side(side, input, heat)
-	if s.t == PLAY:
+	if s.t >= PLAY and not s.rung:   # never "==": a big catch can hold the clock over that tick
+		s.rung = true
 		play("bell")
-	elif s.t < PLAY and s.t >= PLAY - 300 and s.t % 60 == 0:
+	elif s.tock < PLAY and s.t >= s.tock and s.t < PLAY:
+		s.tock += 60
 		play("tock")
 	if s.t >= PLAY and s.win == -2 and (s.t >= PLAY + 95 or s.t >= PLAY + 20 and s.sd[0].fly.is_empty() and s.sd[1].fly.is_empty()):
 		_final()
@@ -254,6 +258,8 @@ func _fly(side: int, d: Dictionary, h: Dictionary) -> void:
 		_hat(side, d, f)
 	elif z0 > PAN_Z and f.z <= PAN_Z and absf(x - _pan_x(side)) <= CATCH:
 		_catch(side, d, f)
+	elif f.z <= COUNTER_Z and f.cook >= BURN:   # black ones are eaten wherever they fall: dropping it is no way out
+		_burnt(side, d, f, Vector2(x, COOK_Y - COUNTER_Z))
 	elif f.z <= COUNTER_Z:
 		s.splats.append({"x": x, "side": side, "cook": f.cook, "t": 0})
 		d.fly = {}
@@ -282,7 +288,19 @@ func _catch(side: int, d: Dictionary, f: Dictionary) -> void:
 		s.fx.append({"kind": "shine", "x": at.x, "y": at.y, "t": 0, "n": side})
 		play("big")
 
+## A burnt one that missed the pan: he picks it up and eats it all the same.
+func _burnt(side: int, d: Dictionary, f: Dictionary, at: Vector2) -> void:
+	d.cook = f.cook
+	d.fly = {}
+	s.fx.append({"kind": "steam", "x": at.x, "y": at.y, "t": 0, "n": 1})
+	play("flop")
+	_eat(side)
+
 func _hat(side: int, d: Dictionary, f: Dictionary) -> void:
+	if f.cook >= BURN:
+		var who: Dictionary = s.heroes[side]
+		_burnt(side, d, f, Vector2(who.x + HEAD_DX * who.dir, COOK_Y - HEAD_Z - 4.0))
+		return
 	if d.hats.size() < 6:
 		d.hats.append({"cook": f.cook, "tilt": rand_float(-0.3, 0.3)})
 	d.fly = {}
