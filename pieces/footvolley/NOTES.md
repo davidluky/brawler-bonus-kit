@@ -61,6 +61,10 @@ From `art/props/beach/`, through `Kit.Art.put`; only the drawing changed, no rul
 
 A little help for new players (a short pull of the fighter toward the ring), and a few more points per match.
 
+## Repairs (nice to have)
+
+- The server kicks only once he stands at his spot behind the ball (`piece.gd` 154): the serve waits until the walk there is over (the 26 and 48 tick rules stay). Distance of the server from his spot when the serve leaves, 30 matches: bots, more than 20 px in 55 of 114 serves (farthest 51 px) before, 0 of 111 (farthest 5 px) after; a point lost at the net, the player then pressing KICK at once, farthest 148 px before, 4 px after. Longest serve wait 48 ticks before, 67 (bots) and 88 (from the net) after.
+
 ## Repairs (round 2)
 
 - A ball played close to the net no longer climbs out of the picture (`piece.gd` `_send`, after the "none that ends in the net"
