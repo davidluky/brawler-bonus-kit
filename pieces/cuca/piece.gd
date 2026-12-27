@@ -40,6 +40,7 @@ func start() -> void:
 	s.strong = false
 	s.roar = false     # a third lost while she sits in soot: she roars when the soot is paid
 	s.stop = 0         # hit stop, in ticks
+	s.near = 0.0       # how far her picture leaned in to the pot when the blow came
 	s.stop_by = 0
 	s.goo = []         # puddles
 	s.fx = []
@@ -268,6 +269,7 @@ func _pot_tick() -> void:
 func _blow_up(slot: int) -> void:
 	s.strikes.clear()
 	s.strong = false
+	s.near = _nearer(s.boss)
 	_to("singed")
 	play("boom")
 	_puff("boom", s.pot.x, s.pot.y - 74.0)
@@ -506,7 +508,7 @@ func _boss(c: CanvasItem, b: Dictionary) -> void:
 			_lizard(c, b)
 			return
 		size = 1.0 - 0.8 * Kit.ease_in(Kit.span(t, 34, 74))
-	var wide := clampf(absf(face) * 2.0, 0.25, 1.0)                      # a turn: thin only for a few ticks
+	var wide := clampf(absf(face) * 2.0, 0.5, 1.0)                       # a turn: never thinner than half, the side changes in the middle
 	var art := _art(b)
 	var body := at + Vector2(_nearer(b), 0.0)                              # only the picture leans in to the pot
 	Kit.shadow(c, body, 190 * size)
@@ -516,7 +518,7 @@ func _boss(c: CanvasItem, b: Dictionary) -> void:
 	if b.st == "tail" and t > 37 and t < 66:
 		_sweep(c, at, t)
 	if b.st == "claw":
-		for one in [[28.0, -112.0], [48.0, -100.0]]:                       # the second one waits for the second paw of the drawing
+		for one in [[28.0, -112.0], [44.0, -100.0]]:                       # the second one waits for the second paw of the drawing
 			var u := Kit.span(t, one[0], one[0] + 13)
 			if u > 0.0 and u < 1.0:
 				_scratch(c, at + Vector2(b.dir * 84, one[1]), b.dir, u)
@@ -554,7 +556,9 @@ func _art(b: Dictionary) -> Array:
 			if s.halt < 36:
 				return ["stop", s.halt - 2]
 		"claw":
-			return ["swipe", _beat(t, 40, 30)]
+			if t >= 30 and t < 46:                                         # the second paw lands on 60 of the drawing: tick 46, when the floor hurts
+				return ["swipe", 40 + (t - 30) * 20 / 16]
+			return ["swipe", _beat(t, 40, 30) if t < 30 else 60 + t - 46]
 		"tail":
 			return ["tail", _beat(t, 47, 42)]
 		"potion":
@@ -584,6 +588,8 @@ func _nearer(b: Dictionary) -> float:
 		return b.dir * 40.0 * Kit.ease_io(Kit.span(b.t, 0, 8))
 	if b.st == "done":
 		return b.dir * 40.0 * (1.0 - Kit.ease_io(Kit.span(b.t, 0, 8)))
+	if b.st == "singed":                                                   # interrupted: she comes back over 8 ticks, not in one
+		return s.near * (1.0 - Kit.ease_io(Kit.span(b.t, 0, 8)))
 	return 0.0
 
 func _tint(b: Dictionary) -> Color:
@@ -715,7 +721,7 @@ func _lizard(c: CanvasItem, b: Dictionary) -> void:
 	var turn := look
 	for one in [94.0, 118.0]:
 		if absf(t - one) < 4.0:
-			turn = look * maxf(absf(t - one) / 4.0, 0.25)
+			turn = look * maxf(absf(t - one) / 4.0, 0.5)
 	Kit.shadow(c, Vector2(x, b.y), 74, hop)
 	c.draw_set_transform(Vector2(x, b.y - hop), 0.0, Vector2(turn, 1.0))
 	var wig := sin(t * 0.5) * 7.0
