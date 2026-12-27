@@ -74,3 +74,10 @@ end of the dash so a careful player can punish it.
 ## Poses
 
 All drawn now, in `art/bosses/curupira`. The list in `poses()` is kept from the first version, as the check asks for one.
+
+## Third round of repairs (cards/repairs_3.md)
+
+When he turns, and when he spins into the leaves, the drawing never gets thinner than half and changes side in the middle (the note "paper thin" of `cuca`).
+
+Only the picture changed: the bot wins 16 and 12 of 24, as before. Weak point: the spin into the leaves is a little less quick to the eye.
+`check` GREEN, film looked at (one picture every 3 seconds). Not played by hand, sounds not listened to.
