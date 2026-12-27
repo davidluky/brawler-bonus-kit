@@ -67,3 +67,10 @@ same machine). The state is 4 to 5 KB. 28.3 s with the cheer.
 - The fire light on the fighter is a warm glow drawn over the street; a real rim light would need the drawn fighter too.
 - The couples could be bigger or nearer for the ending, and could do the "tunnel" of the quadrilha when a string is full.
 - Sound: the stage plays 12 voices at once, so in step 3 long notes can be cut by the next ones.
+
+## Third round of repairs (cards/repairs_3.md)
+
+A jump pressed in the last hop of the scare is kept for 11 ticks. *Proof:* one press on each tick of the scare: before, only 21 to 28 led to a jump, now 18 to 28.
+
+Weak point: an earlier press is still forgotten; that is meant, but an impatient child may feel it.
+`check` GREEN, film looked at (one picture every 3 seconds). Not played by hand, sounds not listened to.

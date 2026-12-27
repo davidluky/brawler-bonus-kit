@@ -307,7 +307,7 @@ func _panic(h: Dictionary, i: int, input: int) -> void:
 	h.buf_t = maxi(h.buf_t - 1, 0)
 	if pressed & Kit.JUMP:
 		h.buf = Kit.JUMP
-		h.buf_t = 8
+		h.buf_t = 11      # long enough for the whole of the last hop
 	if k < 4:
 		h.st = "hurt"
 		h.t = 0
