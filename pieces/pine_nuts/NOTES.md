@@ -79,3 +79,24 @@ short stop with a puff of feathers when a jay is scared.
   the bell with a winner (tick 1440) and the giant cone (tick 1080, hung and burst) now happen in 8 of 8; before, with a
   freeze long enough to cover the event they failed in 8 of 8, with a freeze of a blow (4 ticks) in 3 of 8. The stage now
   lasts 27.7 s in `check` (the freezes add about a second). Measured with a probe kept outside the repository.
+
+## Three and four
+
+Everybody against everybody, with a basket each. More friends bring more food and more thieves: a cone every 60 ticks with three and
+every 46 with four (88 with two), up to 4 and 5 jays at once, and 46 and 58 nuts in the giant cone (34 with two). Everybody plays
+until the bell.
+
+- **Who is who.** An arrow in his colour over each head for the first second and a half; a ribbon of that colour on the basket; and
+  from 20 nuts on, when the pile covers the eyes, the arrow comes back on top of the pile.
+- **Fair.** Starting places turn with each game. All blows are seen first and then land. When two reach a nut on the same tick, the
+  first one changes from tick to tick. Two fighters on the same point slide apart.
+- **The end.** The winner cheers beside the full basket with the number over the head (two winners: both). Each loser walks to a place of
+  his own and gets the empty basket and the jay.
+- **Wins by place**, games of the bot, a tie counts for all. In `check` (24 games): three 8, 9, 8; four 6, 3, 9, 6. In 80 other games:
+  three 37, 24, 19; four 21, 24, 23, 17.
+- **One and two did not change.** `check` before and after: 1654 and 1663 ticks, bot 570, standing still 100. Twelve games each with one
+  and with two, bots and random buttons, compared tick by tick with the old piece (places, chance, points, sounds): identical.
+
+Weak points: with three, the first place won more often than the others in the 80 games (37 of 80), although places turn; I found no
+cause in the rules and it did not show in the 24 of `check`. With four, near the end there are many arrows, birds and nuts at once.
+The bots were watched on film; nobody has played it by hand with four.

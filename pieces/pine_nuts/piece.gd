@@ -29,7 +29,7 @@ const LEAF := Color("2f5a34")
 const BARK := Color("8a4a2c")
 
 func info() -> Dictionary:
-	return {"kind": "bonus", "title": "Pine nuts", "city": "curitiba", "seconds": 24}
+	return {"kind": "bonus", "title": "Pine nuts", "city": "curitiba", "seconds": 24, "players": 4}
 
 func start() -> void:
 	s.rival = 0
@@ -53,10 +53,42 @@ func start() -> void:
 	if s.players == 1:
 		s.foe = Hero.make(1, 660.0, 430.0, -1)
 	s.heroes[0].x = 270.0
+	s.luck = 0
+	s.goal = []
+	s.best = []                      # with three and four: who won
+	if s.players > 2:                # places turn with each game
+		s.luck = rand_int(0, 9999)
+		for list in [s.basket, s.dip, s.still, s.way]:
+			while list.size() < s.players:
+				list.append(list[0] * 1)
+		for i in s.players:
+			var place: int = (i + int(s.luck)) % int(s.players)
+			var h: Dictionary = s.heroes[i]
+			h.x = 130.0 + 700.0 * place / (s.players - 1)
+			h.y = 392.0 + 56.0 * (place % 2)
+			h.dir = 1 if h.x < 480.0 else -1
+			s.way[i] = h.dir
 	_hang(2, false)
 
 func _folk() -> Array:
 	return s.heroes if s.players > 1 else [s.heroes[0], s.foe]
+
+## How many are in the game: two at least, because a rival comes when somebody plays alone.
+func _many() -> int:
+	return maxi(s.players, 2)
+
+func _won(i: int) -> bool:
+	return s.winner == i or s.winner == 2 if s.players < 3 else i in s.best
+
+## The nearest of the others.
+func _other(p: int) -> int:
+	if s.players < 3:
+		return 1 - p
+	var best := -1
+	for i in s.players:
+		if i != p and (best < 0 or absf(s.heroes[i].x - s.heroes[p].x) < absf(s.heroes[best].x - s.heroes[p].x)):
+			best = i
+	return best
 
 func _hang(hook: int, giant: bool) -> void:
 	s.last_hook = hook
@@ -76,13 +108,15 @@ func tick(inputs: Array) -> void:
 		s.t -= 1      # the clock of the stage waits too, so the giant cone and the bell always come
 		return
 	var folk := _folk()
-	for i in 2:
+	for i in _many():
 		var hand := 0
 		if s.t < PLAY:
 			if i < s.players:
 				hand = inputs[i]
 			else:
 				hand = _rival_hand()
+		elif s.players > 2:              # at the end everybody has a place of his own
+			hand = _to_place(i) if s.t > PLAY and s.t < PLAY + 80 and not _won(i) else 0
 		elif s.t > PLAY and i != s.winner and s.winner != 2:   # the loser shuffles away under the basket, so both bodies read
 			var gap: float = folk[i].x - folk[1 - i].x
 			var away := 1.0 if gap >= 0.0 else -1.0
@@ -119,7 +153,43 @@ func tick(inputs: Array) -> void:
 		s.score[0] = s.basket[0] * 10
 		s.rival = s.basket[1] * 10
 	else:
-		s.score = [s.basket[0] * 10, s.basket[1] * 10]
+		for i in s.players:
+			s.score[i] = s.basket[i] * 10
+
+func _to_place(i: int) -> int:
+	var h: Dictionary = s.heroes[i]
+	var goal: float = s.goal[i]
+	return 0 if absf(goal - h.x) < 6.0 else Kit.RIGHT if goal > h.x else Kit.LEFT
+
+## A place for each loser: the nearest one that is not taken and not beside the basket of a winner.
+func _places() -> void:
+	var open := []
+	for k in 7:
+		var x := 78.0 + 134.0 * k
+		var good := true
+		for i in s.best:
+			var h: Dictionary = s.heroes[i]
+			if absf(x - (h.x + h.dir * 37.0)) < 125.0:
+				good = false
+		if good:
+			open.append(x)
+	for i in s.players:
+		var best: float = s.heroes[i].x
+		var near := 9999.0
+		if i not in s.best:
+			for x: float in open:
+				if absf(x - s.heroes[i].x) < near:
+					near = absf(x - s.heroes[i].x)
+					best = x
+			open.erase(best)
+		s.goal.append(best)
+
+func _rank(i: int) -> int:
+	var rank := 0
+	for k in s.players:
+		if s.heroes[k].x < s.heroes[i].x or s.heroes[k].x == s.heroes[i].x and k < i:
+			rank += 1
+	return rank
 
 func _rival_hand() -> int:
 	if s.wake <= 0:
@@ -141,7 +211,7 @@ func _walk(h: Dictionary, i: int, hand: int) -> void:
 	s.dip[i] *= 0.82
 
 func _cones() -> void:
-	if s.t < GIANT_AT - 40 and s.t % 88 == 0:
+	if s.t < GIANT_AT - 40 and s.t % [88, 88, 88, 60, 46][s.players] == 0:
 		var hook: int = rand_int(0, 5)
 		if hook == s.last_hook:
 			hook = (hook + 2) % 6
@@ -156,11 +226,11 @@ func _cones() -> void:
 		if k.t == k.long:
 			_open(k)
 	s.cones = s.cones.filter(func(k): return k.t < k.long)
-	if s.t % 170 == 100 and s.jays.size() < 3:
+	if s.t % [170, 170, 170, 130, 105][s.players] == 100 and s.jays.size() < [3, 3, 3, 4, 5][s.players]:
 		_call_jay()
 
 func _open(k: Dictionary) -> void:
-	var many := 34 if k.giant else 9
+	var many: int = [34, 34, 34, 46, 58][s.players] if k.giant else 9
 	var from_z: float = k.y - k.top - (52.0 if k.giant else 28.0)
 	play("boom" if k.giant else "pop")
 	s.hold = 6 if k.giant else 3
@@ -206,7 +276,8 @@ func _nuts(folk: Array) -> void:
 						play("tick")
 		if s.t >= PLAY or n.t < 16:
 			continue
-		for i in 2:
+		for q in folk.size():
+			var i: int = q if folk.size() < 3 else (q + int(n.t) + int(s.luck)) % folk.size()     # when two reach it together, each is first in turn
 			var h: Dictionary = folk[i]
 			if h.st == "hurt":
 				continue
@@ -229,11 +300,17 @@ func _spill(h: Dictionary, i: int, many: int, away: float) -> void:
 		_nut(h.x + _face(h, i) * 30.0, clampf(h.y + rand_float(-26, 26), 358.0, 482.0), 130.0, away * rand_float(0.5, 3.0) + rand_float(-1, 1), rand_float(2.0, 4.5))
 
 func _blows(folk: Array) -> void:
-	for i in 2:
+	var seen := []                   # with three and four all blows are seen first, and only then they land
+	for i in folk.size():
 		var h: Dictionary = folk[i]
 		for j in s.jays:
 			if j.st != "scared" and Hero.touches(h, j, j.x, j.y, 34.0, j.z - 10.0, j.z + 40.0) != "":
 				_scare(j, h.dir)
+		if folk.size() > 2:
+			for k in folk.size():
+				if k != i and folk[k].blink == 0 and Hero.touches(h, folk[k], folk[k].x, folk[k].y, 18.0, folk[k].z, folk[k].z + 170.0) != "":
+					seen.append([i, k])
+			continue
 		var other: Dictionary = folk[1 - i]
 		if other.blink == 0 and Hero.touches(h, other, other.x, other.y, 18.0, other.z, other.z + 170.0) != "":
 			var got := Hero.hurt(other, 0, h.x)
@@ -245,23 +322,53 @@ func _blows(folk: Array) -> void:
 				s.pops.append({"k": "hit", "x": other.x - h.dir * 14.0, "y": other.y - other.z - 118.0, "t": 0, "big": 1.0, "n": s.t})
 			elif got == "guard":
 				play("tick")
+	for one in seen:
+		var h: Dictionary = folk[one[0]]
+		var hit: Dictionary = folk[one[1]]
+		var got := Hero.hurt(hit, 0, h.x)
+		if got == "hit":
+			_spill(hit, one[1], 4, float(h.dir))
+			s.hold = 4
+			s.shake = 7
+			play("thud")
+			s.pops.append({"k": "hit", "x": hit.x - h.dir * 14.0, "y": hit.y - hit.z - 118.0, "t": 0, "big": 1.0, "n": s.t})
+		elif got == "guard":
+			play("tick")
 
 func _bump(folk: Array) -> void:
 	s.bump = maxi(s.bump - 1, 0)
-	var a: Dictionary = folk[0]
-	var b: Dictionary = folk[1]
+	for j in range(1, folk.size()):
+		for i in j:
+			_bump_two(folk, i, j)
+	if folk.size() > 2:
+		_part(folk)
+
+## With three and four nobody may stand on the same point as another one: they slide apart, both by the same.
+func _part(folk: Array) -> void:
+	for j in folk.size():
+		for i in j:
+			var a: Dictionary = folk[i]
+			var b: Dictionary = folk[j]
+			if absf(a.x - b.x) < 46.0 and absf(a.y - b.y) < 18.0:
+				var way := 1.0 if b.x > a.x or b.x == a.x and s.luck % 2 == 0 else -1.0
+				a.x = clampf(a.x - way * 1.5, Kit.X_EDGE, Kit.W - Kit.X_EDGE)
+				b.x = clampf(b.x + way * 1.5, Kit.X_EDGE, Kit.W - Kit.X_EDGE)
+
+func _bump_two(folk: Array, one: int, two: int) -> void:
+	var a: Dictionary = folk[one]
+	var b: Dictionary = folk[two]
 	if s.bump > 0 or absf(a.x - b.x) > 44.0 or absf(a.y - b.y) > 16.0 or maxf(a.z, b.z) > 30.0:
 		return
-	if maxi(s.basket[0], s.basket[1]) < BLIND or a.st == "hurt" or b.st == "hurt":
+	if maxi(s.basket[one], s.basket[two]) < BLIND or a.st == "hurt" or b.st == "hurt":
 		return
 	s.bump = 110
 	s.hold = 4
 	s.shake = 8
 	play("thud")
 	s.pops.append({"k": "hit", "x": (a.x + b.x) * 0.5, "y": minf(a.y, b.y) - 120.0, "t": 0, "big": 1.3, "n": s.t})
-	for i in 2:
+	for i: int in [one, two]:
 		var h: Dictionary = folk[i]
-		var o: Dictionary = folk[1 - i]
+		var o: Dictionary = folk[two if i == one else one]
 		if Hero.hurt(h, 0, o.x, false) != "":
 			_spill(h, i, 3, 1.0 if h.x > o.x else -1.0)
 
@@ -296,7 +403,7 @@ func _jays(folk: Array) -> void:
 		match j.st:
 			"in":
 				j.on = -1
-				for i in 2:
+				for i in folk.size():
 					if s.still[i] > 55 and s.basket[i] > 2 and s.t < PLAY:
 						j.on = i
 				if j.on >= 0:
@@ -367,9 +474,15 @@ func _the_end(folk: Array) -> void:
 	play("cheer")
 	s.cones = []
 	s.winner = 0 if s.basket[0] > s.basket[1] else 1 if s.basket[1] > s.basket[0] else 2
-	for i in 2:
+	if s.players > 2:
+		var top: int = s.basket.max()
+		for i in s.players:
+			if s.basket[i] == top:
+				s.best.append(i)
+		_places()
+	for i in folk.size():
 		folk[i].z = 0.0
-		if s.winner == i or s.winner == 2:
+		if _won(i):
 			Hero.cheer(folk[i])
 			for k in 16:
 				_nut(folk[i].x, folk[i].y + rand_float(-20, 20), 180.0, rand_float(-3, 3), rand_float(3, 7))
@@ -383,7 +496,7 @@ func finished() -> bool:
 # ---------------------------------------------------------------- the simple player
 
 func bot(p: int) -> int:
-	if Kit.noise(int(s.t) / 34 + p * 71 + 5) < 0.17:   # looks up with an open mouth and forgets to walk
+	if Kit.noise(int(s.t) / 34 + p * 71 + 5 + int(s.luck) * 3) < 0.17:   # looks up with an open mouth and forgets to walk
 		return 0
 	return _brain(p)
 
@@ -394,7 +507,7 @@ func _brain(p: int) -> int:
 			if (j.x - h.x) * h.dir > 0.0:
 				return Kit.PUNCH if s.t % 20 < 2 else 0
 			return Kit.RIGHT if j.x > h.x else Kit.LEFT
-	var other: Dictionary = _folk()[1 - p]
+	var other: Dictionary = _folk()[_other(p)]
 	if s.t % 200 < 40 and absf(other.x - h.x) < 100.0 and absf(other.y - h.y) < 24.0 and (other.x - h.x) * h.dir > 0.0 and other.blink == 0:
 		return Kit.PUNCH if s.t % 20 < 2 else 0
 	var best := 99999.0
@@ -408,13 +521,13 @@ func _brain(p: int) -> int:
 			x += n.vx * wait * 0.75
 		var far: float = absf(x - h.x) / 3.5 + absf(n.y - h.y) / 2.6
 		var crowded := 170.0 if absf(x - other.x) < 150.0 else 0.0   # leave that one to the friend
-		var cost := maxf(far, wait) + (far - wait) * 0.4 + Kit.noise(int(n.y * 7.0) + p * 13) * 26.0 + crowded
+		var cost := maxf(far, wait) + (far - wait) * 0.4 + Kit.noise(int(n.y * 7.0) + p * 13 + int(s.luck)) * 26.0 + crowded
 		if cost < best:
 			best = cost
 			goal = Vector2(clampf(x, 40, 920), n.y)
 	if best > 90000.0:
 		for k in s.cones:
-			goal = Vector2(k.x + (-50.0 if p == 0 else 50.0), 400.0 + p * 40.0)
+			goal = Vector2(k.x + (-50.0 if p == 0 else 50.0), 400.0 + p * 40.0) if s.players < 3 else Vector2(k.x - 120.0 + 240.0 * _rank(p) / (s.players - 1), 385.0 + 60.0 * (_rank(p) % 2))
 	var out := 0
 	if absf(goal.x - h.x) > 14.0:
 		out |= Kit.RIGHT if goal.x > h.x else Kit.LEFT
@@ -442,7 +555,7 @@ func draw(c: CanvasItem) -> void:
 		_cone(c, k, jolt)
 	var folk := _folk()
 	var order := []
-	for i in 2:
+	for i in folk.size():
 		order.append([float(folk[i].y), 0, i])
 	for n in s.nuts:
 		order.append([float(n.y), 1, n])
@@ -465,12 +578,32 @@ func draw(c: CanvasItem) -> void:
 			_firework(c, p)
 		else:
 			Kit.burst(c, Vector2(p.x, p.y), p.t, 46.0 * p.big, NUT_TIP, p.n)
-	if s.t >= PLAY and s.winner < 2:
+	if s.players > 2:
+		_four_signs(c)
+	elif s.t >= PLAY and s.winner < 2:
 		var h: Dictionary = folk[s.winner]
 		var u := Kit.overshoot(Kit.span(s.t, PLAY + 6, PLAY + 24))
 		c.draw_set_transform(Vector2(clampf(h.x, 90, 870), h.y - 268), 0.0, Vector2(u, u))
 		Kit.text(c, str(s.basket[s.winner]), Vector2.ZERO, 58, GLOW)
 		c.draw_set_transform(Vector2.ZERO)
+
+## With three and four: an arrow in his colour over each head at the start, and over every pile that covers a face; at the end the number.
+func _four_signs(c: CanvasItem) -> void:
+	for i in s.players:
+		var h: Dictionary = s.heroes[i]
+		var tone: Color = Hero.CLOTH[i]
+		if s.t >= PLAY:
+			if i in s.best:
+				var u := Kit.overshoot(Kit.span(s.t, PLAY + 6, PLAY + 24))
+				c.draw_set_transform(Vector2(clampf(h.x, 90, 870), h.y - 268), 0.0, Vector2(u, u))
+				Kit.text(c, str(s.basket[i]), Vector2.ZERO, 58, GLOW)
+				c.draw_set_transform(Vector2.ZERO)
+			continue
+		var blind: bool = s.basket[i] >= BLIND
+		if s.t < 100 or blind:
+			var high := 206.0 if not blind else 128.0 + _pile(s.basket[i])
+			var tip := Vector2(h.x + (_face(h, i) * 34.0 if blind else 0.0), h.y - h.z - high - 6.0 * absf(sin(s.t * 0.12)))
+			Kit.shape(c, PackedVector2Array([tip, tip + Vector2(-13, -20), tip + Vector2(13, -20)]), tone)
 
 func _tuft(c: CanvasItem, at: Vector2, r: float, n: int) -> void:
 	var sway := sin(s.t * 0.025 + n) * 0.06
@@ -614,6 +747,10 @@ func _person(c: CanvasItem, h: Dictionary, i: int) -> void:
 	var wobble: float = sin(s.t * 0.17 + i) * (2.0 + n * 0.2) - s.dip[i] * 3.0
 	_heap(c, at, n, clampf(wobble, -9.0, 9.0))
 	_basket(c, at, s.dip[i], tilt, n > 0)
+	if s.players > 2:                # a ribbon in his colour, so the basket and its pile have an owner
+		var sash := PackedVector2Array([at + Vector2(-27, 12), at + Vector2(-13, 16), at + Vector2(0, 17), at + Vector2(13, 16), at + Vector2(27, 12)])
+		c.draw_polyline(sash, Kit.INK, 12)
+		c.draw_polyline(sash, Hero.CLOTH[i], 7)
 	# the arm in front holds the rim
 	var skin := Color("d9a074")
 	var shoulder := Vector2(h.x + face * 8.0, h.y - h.z - 134.0 - step)
