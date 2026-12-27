@@ -66,6 +66,10 @@ func start() -> void:
 	s.fx = []
 	s.pops = []
 	s.puddles = []
+	s.storm = 0        # the next thunder of the list
+	s.over = false
+	s.caught = 0       # drops caught by a bucket
+	s.lead = rand_int(0, 1)   # whose turn it is when both hit the same bucket on the same tick
 	s.wet = [0, 0]
 	s.tune = 0
 	s.streak = 0
@@ -130,10 +134,19 @@ func tick(inputs: Array) -> void:
 			var gap := (44.0 - absf(dx)) * 0.25
 			a.x = clampf(float(a.x) - side * gap, Kit.X_EDGE, Kit.W - Kit.X_EDGE)
 			b.x = clampf(float(b.x) + side * gap, Kit.X_EDGE, Kit.W - Kit.X_EDGE)
-	if s.t == PLAY:
-		play("bravo")
+	if s.t >= PLAY and not s.over:   # never "==": the freeze of a kick can skip a tick
+		s.over = true
+		if s.caught > 0:
+			play("bravo")
+			for h in s.heroes:
+				Hero.cheer(h)
+	if s.over and s.caught == 0:     # nothing caught: they stand in the water, and the roof has a last word for each
+		var since: int = s.t - PLAY
 		for h in s.heroes:
-			Hero.cheer(h)
+			if since < 60 and s.t % 6 == 0:
+				_puddle(h.x, float(h.y) + 3.0, 5.0)
+			if since % 48 == 6 + 12 * int(h.slot):
+				s.drops.append({"x": float(h.x) + 4.0 * h.dir, "y": h.y, "z": float(h.y) - _ceil_y(h.y) - 20.0, "vz": -1.2, "r": 7.5, "tiny": false})
 	_blows()
 	_buckets()
 	_sky()
@@ -166,6 +179,7 @@ func _push(h: Dictionary, dx: float, dy: float) -> void:
 			play("scrape")
 
 func _blows() -> void:
+	var kicks := []          # every blow is seen first, and only then they land
 	for h in s.heroes:
 		if h.get("spent", -1) == h.swing:   # one swing, one bucket
 			continue
@@ -176,19 +190,35 @@ func _blows() -> void:
 			if kind == "":
 				continue
 			h.spent = h.swing
-			var power: float = 12.5 if kind == "kick" else 9.5 if kind == "air" else 6.5
-			power *= 1.0 - 0.08 * float(b.water) / FULL
-			b.vx = h.dir * power
-			b.vy = clampf((float(b.y) - float(h.y)) * 0.08, -1.0, 1.0)
-			b.hit = 7
-			b.squash = 0.22
-			b.by = h.slot
-			b.one = h.slot
-			s.hold = 3
-			s.shake = 3
-			play("kick")
-			s.fx.append({"k": "bang", "x": float(b.x) - h.dir * 18.0, "y": b.y, "z": 28.0, "t": 0, "n": int(b.n) + s.t})
+			kicks.append([h, b, kind])
 			break
+	if kicks.size() == 2 and kicks[0][1] == kicks[1][1]:   # both on the same bucket: they take turns
+		kicks = [kicks[s.lead]]
+		s.lead = 1 - int(s.lead)
+	for one in kicks:
+		var h: Dictionary = one[0]
+		var b: Dictionary = one[1]
+		var kind: String = one[2]
+		var power: float = 12.5 if kind == "kick" else 9.5 if kind == "air" else 6.5
+		power *= 1.0 - 0.08 * float(b.water) / FULL
+		b.vx = h.dir * power
+		b.vy = clampf((float(b.y) - float(h.y)) * 0.08, -1.0, 1.0)
+		b.hit = 7
+		b.squash = 0.22
+		b.by = h.slot
+		b.one = h.slot
+		s.hold = 3
+		s.shake = 3
+		play("kick")
+		s.fx.append({"k": "bang", "x": float(b.x) - h.dir * 18.0, "y": b.y, "z": 28.0, "t": 0, "n": int(b.n) + s.t})
+
+## Points for whoever placed the bucket. One that nobody has touched belongs to both.
+func _pay(by: int, points: int) -> void:
+	if by >= 0 and by < s.players:
+		s.score[by] += points
+		return
+	for i in s.players:
+		s.score[i] += points / int(s.players)
 
 func _buckets() -> void:
 	var list: Array = s.buckets
@@ -261,8 +291,7 @@ func _out(b: Dictionary) -> void:
 	b.tip = 1
 	b.side = -1 if b.x < 480.0 else 1
 	var points: int = 500 if b.water >= FULL and b.one >= 0 else 30 * int(b.water)
-	var who: int = clampi(b.by, 0, s.players - 1)
-	s.score[who] += points
+	_pay(b.by, points)
 	s.pops.append({"x": b.x, "y": float(b.y) - 96.0, "t": 0, "points": points})
 	s.hold = 4 if points >= 500 else 2
 	s.shake = 8 if points >= 500 else 3
@@ -291,9 +320,9 @@ func _tipping(b: Dictionary) -> void:
 		play("clank")
 
 func _sky() -> void:
-	for i in THUNDER.size():
-		if s.t != THUNDER[i][0]:
-			continue
+	if s.storm < THUNDER.size() and s.t >= THUNDER[s.storm][0]:   # in order, one by one: a freeze can delay one, never skip it
+		var i: int = s.storm
+		s.storm += 1
 		var great: bool = i == THUNDER.size() - 1
 		s.flash = 26 if great else 16
 		s.big_flash = great
@@ -439,8 +468,8 @@ func _catch(b: Dictionary, d: Dictionary) -> void:
 		play("slosh")
 		return
 	b.water += 1
-	var who: int = clampi(b.by, 0, s.players - 1)
-	s.score[who] += 50
+	s.caught += 1
+	_pay(b.by, 50)
 	var deg: int = TUNE[s.tune % TUNE.size()]
 	play("n%d" % deg)
 	s.fx.append({"k": "plink", "x": b.x, "y": b.y, "z": RIM - 6.0 - 5.0 * (1.0 - float(b.water) / FULL), "t": 0, "n": deg})
@@ -450,7 +479,7 @@ func _catch(b: Dictionary, d: Dictionary) -> void:
 	s.tune += 1
 	s.streak += 1
 	if s.streak % 8 == 0:   # a line of the tune, whole
-		s.score[who] += 200
+		_pay(b.by, 200)
 		s.pops.append({"x": b.x, "y": float(b.y) - 110.0, "t": 0, "points": 200})
 		play("phrase")
 
@@ -804,7 +833,7 @@ func draw(c: CanvasItem) -> void:
 		var up := Kit.ease_out(Kit.span(p.t, 0, 14))
 		var size := 24 if p.points < 200 else 32 if p.points < 500 else 46
 		Kit.text(c, str(p.points), Vector2(p.x, float(p.y) - 34.0 * up), size, Color(1, 0.93, 0.6, 1.0 - Kit.span(p.t, 36, 50)))
-	if s.t >= PLAY:
+	if s.over and s.caught > 0:
 		var u := Kit.overshoot(Kit.span(s.t, PLAY + 10, PLAY + 28))
 		c.draw_set_transform(Vector2(480, 262), 0.0, Vector2(u, u))
 		Kit.text(c, "BRAVO!", Vector2.ZERO, 70, Color("ffd36b"))

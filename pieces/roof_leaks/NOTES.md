@@ -33,3 +33,13 @@ Play it by hand; make the next drip easier to spot when the stage is busy; liste
 ## Shared drawings that would help (lesson 3 of STATUS)
 The bandstand and the buckets are drawn by code. Drawings that would lift it: `zinc_bucket` (about 40 x 44 px, empty and
 full), `bandstand_ceiling` (turquoise boards with white wooden lace, about 860 x 120 px), `bandstand_pillar` (about 16 x 260 px).
+
+## Third round of repairs (cards/repairs_3.md)
+
+1. The thunders come in order from a counter (`s.storm`), so a freeze can delay one but never skip it. *Proof:* 12 games with a freeze forced over each: 96 of 96 thunders, the great leak 12 of 12.
+2. The end asks for `s.t >= PLAY` once. *Proof:* bravo in 12 of 12 of those games.
+3. Both kicks are seen first; on the same bucket they take turns (*proof:* 10 times, 5 and 5). A bucket nobody has touched pays both alike (a drop: 25 and 25).
+4. With no drop caught there is no BRAVO and no cheer: they stand in a puddle and the roof drips on their heads. *Proof:* stills, and no cheer in that game.
+
+Weak point: they do not look up, because the fighters of the kit have no such pose.
+`check` GREEN, film looked at. Not played by hand, sounds not listened to.
