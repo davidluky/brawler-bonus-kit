@@ -47,6 +47,7 @@ const MAXH := 40                 # held this long, the hop goes by itself and en
 const SACK_H := 104.0
 const BALL := 38.0
 const ROLL := 1.2
+const MASH := 6                  # presses of JUMP that stop the rolling
 const GATHER_MAX := 170
 const COUNT := 50
 const CAP := 400
@@ -75,7 +76,7 @@ func start() -> void:
 			"from": 0.0, "to": 0.0, "air": 1, "high": 0.0, "fid": 0, "over": false, "hit": false, "elb": false,
 			"sq": 0.0, "sqv": 0.0, "flap": 0.0, "flv": 0.0, "lean": 0.0, "lv": 0.0, "wob": 0, "hole": 0, "arm": 0, "flash": 0,
 			"roll": 0.0, "rv": 0.0, "zv": 0.0, "bx": 0.0, "done": -1, "pel": 0, "last": 0, "buf": false, "wind": 0.0,
-			"hops": 0, "luck": [0.5, 0.5, 0.5], "rolled": -1, "face": 1.0, "mind": 0})
+			"hops": 0, "luck": [0.5, 0.5, 0.5], "rolled": -1, "face": 1.0, "mind": 0, "mash": 0, "miss": false})
 	s.race = 0
 	s.phase = "gather"
 	s.pt = 0
@@ -92,6 +93,7 @@ func start() -> void:
 		s.crates.append({"x": CRATE_X, "y": LANES[i] + 3.0, "st": "ok", "z": 0.0, "vz": 0.0, "hit": 0, "lean": 0.0, "sq": 0.0, "crack": 0})
 	s.pel = {"x": 380.0 + rand_int(0, 20), "st": "sleep", "t": 0, "by": -1}
 	s.beans = []
+	s.landed = []        # who landed near the pelican on this tick: [who, clean leap over it]
 	s.bits = []
 	s.pops = []
 	for i in 2:
@@ -132,6 +134,7 @@ func tick(inputs: Array) -> void:
 			_ending()
 	for i in 2:
 		_body(i, hands[i] if s.phase == "race" else 0)
+	_near_pelican()
 	_pelican()
 	_crates()
 
@@ -240,6 +243,8 @@ func _ending() -> void:
 			r.t = 0
 			r.z = 0.0
 			r.dir = -s.dir   # the loser falls back towards the middle of the quay: a place of its own, beside the winner
+			if r.x + r.dir * 190.0 < 20.0 or r.x + r.dir * 190.0 > Kit.W - 20.0:   # no room there for him and the pelican
+				r.dir = s.dir
 		s.pel.st = "come"
 		s.pel.t = -30
 	if s.pt == 18:
@@ -273,6 +278,14 @@ func _body(i: int, input: int) -> void:
 			if s.phase == "end" and (s.champ == i or s.champ == -1) and s.pt > 6 and r.t > 8:
 				_takeoff(r, 30, 0.0, true)   # the winner's hops
 				_spray(r, 7)
+			elif s.phase == "race" and r.done >= 0:     # already there: he hops, and throws beans at the one who is still coming
+				if r.t > 12:
+					_takeoff(r, 12, 0.0, true)
+					var o: Dictionary = s.r[1 - i]
+					var way := 1.0 if o.x > r.x else -1.0
+					var far: float = absf(o.x - r.x)
+					for k in 4:
+						_bean(r.x + way * 26.0, r.y, 150.0, way * clampf(far / 40.0, 1.5, 8.0) * rand_float(0.8, 1.1), rand_float(3.0, 5.0))
 			elif s.phase == "gather":
 				var spot: float = s.from_x - s.dir * 22.0
 				var d: float = spot - r.x
@@ -356,8 +369,15 @@ func _body(i: int, input: int) -> void:
 				r.x = r.x + r.dir * 66.0
 				r.roll = 0.0
 				r.rv = ROLL * 0.6
+				r.mash = 0
 		"roll":
 			var speed: float = ROLL * (1.0 + 0.6 * r.wind)
+			if pressed & Kit.JUMP and s.phase == "race":   # quick presses: he digs his feet in and stands up sooner
+				r.mash += 1
+				r.zv = maxf(r.zv, 1.6)
+				r.rv *= 0.7
+			if r.mash >= MASH:
+				speed = 0.0
 			if r.done >= 0 or s.phase != "race":
 				speed = 0.0
 			r.rv += (speed - r.rv) * 0.05
@@ -405,12 +425,13 @@ func _takeoff(r: Dictionary, hold: int, wind: float, show: bool) -> void:
 	r.t = 0
 	r.hh = hold
 	r.from = r.x
-	r.to = r.x + r.dir * _len(h) * (1.0 + wind) * (0.0 if show else 1.0)
+	r.to = clampf(r.x + r.dir * _len(h) * (1.0 + wind) * (0.0 if show else 1.0), 60.0, 900.0)   # never out of the picture
 	r.air = _air(h)
 	r.high = _high(h) * (1.0 + 0.5 * wind)
 	r.fid = 0
 	r.hit = false
 	r.elb = false
+	r.miss = false
 	r.over = false
 	r.hops += 1
 	r.sqv -= 0.05 + 0.006 * h
@@ -442,21 +463,18 @@ func _land(i: int) -> void:
 		r.t = 0
 		return
 	_dust(r.x, r.y, 40.0 + r.high * 0.6)
-	if s.phase == "end":
+	if s.phase == "end" or r.done >= 0 and absf(r.to - r.from) < 1.0:
 		r.st = "ready"
 		r.t = 0
 		play("land")
 		return
-	_disturb(i, r.x)
 	var pel: Dictionary = s.pel
 	if r.pel == 0 and pel.st in ["sleep", "peek"]:
 		var pp: float = (pel.x - s.from_x) * s.dir
 		var a: float = (r.from - s.from_x) * s.dir
-		if a < pp - WAKE and progress(i) > pp + WAKE:
-			r.pel = 1
-			_give(i, 1)
-			s.pops.append({"x": pel.x, "y": PEL_Y - 90.0, "t": 0, "col": Hero.CLOTH[i]})
-			play("coin")
+		s.landed.append([i, a < pp - WAKE and progress(i) > pp + WAKE])
+	else:
+		s.landed.append([i, false])
 	var trip := false
 	for rope in ROPES:
 		if absf(r.x - _rope_x(rope, r.y)) < 16.0:
@@ -466,6 +484,8 @@ func _land(i: int) -> void:
 		wob = maxi(wob, 28)
 	if r.hit:
 		wob = maxi(wob, 30)
+	if r.miss:      # an elbow into the air: he lands crooked
+		wob = maxi(wob, 18)
 	if trip:
 		wob = maxi(wob, 22) + 12
 		play("twang")
@@ -557,25 +577,43 @@ func _elbows(hands: Array) -> void:
 	for i in 2:
 		var r: Dictionary = s.r[i]
 		var o: Dictionary = s.r[1 - i]
-		if hands[i] & Kit.KICK and r.st == "air" and not r.elb:
+		if hands[i] & ~int(r.last) & Kit.KICK and r.st == "air" and not r.elb:
 			r.elb = true
 			r.arm = 16
+			r.miss = true
 			if o.st == "air" and absf(r.x - o.x) < 66.0 and not o.hit:
 				hits.append(i)
+				r.miss = false
 	for i in hits:   # both blows are seen first, then both land: the first in the loop has no advantage
 		var o: Dictionary = s.r[1 - i]
 		o.hit = true
 		o.flash = 6
 		o.lv += 0.09 * (1.0 if i == 0 else -1.0)
 		var push: float = -o.dir * 16.0
-		o.from += push
-		o.to += push
+		o.from = clampf(o.from + push, 60.0, 900.0)
+		o.to = clampf(o.to + push, 60.0, 900.0)
 		s.hold = 4
 		s.shake = 5
 		play("elbow")
 		s.pops.append({"x": (a.x + b.x) * 0.5, "y": (a.y + b.y) * 0.5 - (a.z + b.z) * 0.5 - 118.0, "t": 0, "col": Hero.CLOTH[i], "burst": true})
 
 # ---------------------------------------------------------------- the pelican and the crates
+
+## Both landings of a tick are looked at first, and only then the bird wakes: the order of the players decides nothing.
+func _near_pelican() -> void:
+	var pel: Dictionary = s.pel
+	if pel.st in ["sleep", "peek"]:
+		for one in s.landed:
+			var r: Dictionary = s.r[one[0]]
+			var d := absf(r.x - float(pel.x))
+			if one[1] and not (d < WAKE or d < PEEK and pel.st == "peek"):
+				r.pel = 1
+				_give(one[0], 1)
+				s.pops.append({"x": pel.x, "y": PEL_Y - 90.0, "t": 0, "col": Hero.CLOTH[one[0]]})
+				play("coin")
+		for one in s.landed:
+			_disturb(one[0], s.r[one[0]].x)
+	s.landed.clear()
 
 func _disturb(i: int, x: float) -> void:
 	var pel: Dictionary = s.pel
@@ -745,6 +783,9 @@ func _decide(i: int, luck: Array, slip: float, err: float, slow: float) -> int:
 		"wobble":
 			if l1 < slip and r.t == 3 + int(l0 * 10.0):
 				return Kit.PUNCH   # the human mistake: one press too soon
+		"roll":
+			if int(r.t) % (12 + int(l0 * 8.0)) == 5:
+				return Kit.JUMP
 	return 0
 
 ## The hold to aim for, or 0 to wait (the pelican's eye is open). Now and then the pelican and the crate are forgotten.
@@ -1035,6 +1076,9 @@ func _standing(c: CanvasItem, i: int) -> void:
 			arms = "in"
 			mood = "oh"
 	if s.phase == "end" and (s.champ == i or s.champ == -1):
+		arms = "up"
+		mood = "grin"
+	elif s.phase == "race" and r.done >= 0 and r.st in ["ready", "land", "air"]:
 		arms = "up"
 		mood = "grin"
 	elif s.phase == "line" and s.wins.size() > 0 and s.wins[-1] == i and r.st in ["ready", "land", "air"]:
