@@ -109,3 +109,14 @@ listening to the sounds.
 - **phase**: stamps one foot, fists down, shoulders up, hair flares out: Hmph!, 72 ticks
 - **laugh**: she won, hand over the mouth, shoulders shaking
 - **defeat**: books pop out, the school bell rings, she sighs, picks up three books in two bends, hugs them nose up, floats to the last mirror, climbs in and walks away; it closes like a door, her hand waves in the glass, 252 ticks
+
+## Third round of repairs (cards/repairs_3.md)
+
+1. If both strike the mirror on the same tick, both blows count double. *Proof:* 24 life (before 12), then she is thrown out once.
+2. If that blow takes the last of a third, she is thrown out and lies dazed first, and only then her mood changes. *Proof:* thrown, dazed, new mood (before, the throw was lost).
+3. The slamming door keeps the side it warned on.
+4. The door, her arm and the sound now arrive together with the danger, on tick 41 of their drawing.
+5. After the last blow the picture stops shaking.
+
+The dazed time that is no longer lost made her easier for two: the bot won 22 of 24. Her life for two players is now 790 (was 700) and the check is GREEN again. Weak point: a fight of two lasts almost a minute and a half; that is long.
+`check` GREEN, film looked at (one picture every 3 seconds). Not played by hand, sounds not listened to.
