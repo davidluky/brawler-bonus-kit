@@ -50,6 +50,7 @@ const SEA := Color("2aa6a4")
 const SEA_DEEP := Color("16707e")
 const FOAM := Color("f4fbf6")
 const FLAG := Color("e8423b")
+const BACK_LIT := [0.0, 0.25, 0.75, 0.45, 1.0, 0.7, 1.25, 1.1, 1.45]   # the light on the back of a wave, from its foot to its crest: three soft bands
 const STEP2 := 13 * 60
 const STEP3 := 22 * 60 + 20
 
@@ -77,6 +78,8 @@ func start() -> void:
 	s.ball_at = [430, 670, 900, 1050, 1180]
 	s.ball_side = [1, -1, 1, -1, 1]
 	s.seaweed = [0, 0]
+	s.rung = []          # what has already happened once: see _due
+	s.lead = rand_int(0, 1)   # whose turn it is when both reach the ball on the same tick
 	s.heroes[0].x = 170.0
 	s.heroes[0].y = CY
 	s.heroes[0].dir = 1
@@ -135,15 +138,15 @@ func tick(inputs: Array) -> void:
 			b.x = clampf(b.x + away, Kit.X_EDGE, Kit.W - Kit.X_EDGE)
 	var draw_back := Kit.span(s.t, STEP3, STEP3 + 70)
 	s.calm = draw_back * (1.0 - Kit.span(s.t, PLAY - 40, PLAY - 25))
-	if s.t == STEP3:
+	if _due("rumble", STEP3):
 		play("rumble")
-	if s.t == PLAY:
+	if _due("bell", PLAY):
 		play("bell")
-	if s.t == PLAY + 40:
+	if _due("cheer", PLAY + 40):
 		play("cheer")
 		for h in s.heroes:
 			Hero.cheer(h)
-	if s.t == PLAY + 8:
+	if _due("crab", PLAY + 8):
 		_ending_crab()
 	_music()
 	_build()
@@ -157,6 +160,13 @@ func tick(inputs: Array) -> void:
 	for wp in s.wets:
 		wp.t += 1
 	s.wets = s.wets.filter(func(wp): return wp.t < 260)
+
+## True once, on the first tick that is not frozen from `at` on: a freeze can skip an exact tick.
+func _due(what: String, at: int) -> bool:
+	if s.t < at or s.rung.has(what):
+		return false
+	s.rung.append(what)
+	return true
 
 func _keep_out(h: Dictionary) -> void:   # the castle is solid
 	if h.x > CL - 10.0 and h.x < CR + 10.0 and absf(h.y - CY) < DEPTH + 6.0:
@@ -291,7 +301,10 @@ func _waves() -> void:
 					elif h.st != "guard":
 						_soak(h, w, true)
 				if not guards.is_empty():
-					var first: Dictionary = guards[0]
+					var first: Dictionary = guards[0]     # the one nearer to the sea
+					for h in guards:
+						if (h.x - first.x) * w.side > 0.0:
+							first = h
 					var fd: float = first.x if w.side < 0 else Kit.W - first.x
 					w.d = fd - 22.0
 					_break(w, first)
@@ -317,7 +330,8 @@ func _waves() -> void:
 				w.d = maxf(w.d - (2.0 + w.t * 0.12), -40.0)
 				if w.d <= -40.0:
 					w.st = "done"
-		if w.score_at == s.t:
+		if w.score_at >= 0 and s.t >= w.score_at:
+			w.score_at = -1
 			_score(w)
 
 func _soak(h: Dictionary, w: Dictionary, knock: bool) -> void:
@@ -333,23 +347,24 @@ func _break(w: Dictionary, on: Dictionary) -> void:
 	w.score_at = s.t + 34
 	s.wets.append({"side": w.side, "d": w.d + 30.0, "t": 0})
 	var k := 1.0
+	var holding := []
 	if not on.is_empty():
 		w.by = on.slot
 		s.hold = 4 if w.size < 3 else 6
 		s.shake = 6 + 3 * w.size
 		play("crash")
-		s.seaweed[on.slot] = 420
-		on.x = clampf(on.x - w.side * 10.0, Kit.X_EDGE, Kit.W - Kit.X_EDGE)
+		for h in s.heroes:      # everybody who holds it gives way a little and wears the seaweed
+			if h == on or (h.st == "guard" and absf(h.y - CY) < 46.0 and absf(h.x - on.x) < 80.0):
+				holding.append(h)
+		for h in holding:
+			s.seaweed[h.slot] = 420
+			h.x = clampf(h.x - w.side * 10.0, Kit.X_EDGE, Kit.W - Kit.X_EDGE)
 		for i in 14 + 6 * w.size:
 			_bit(on.x + w.side * rand_float(4, 30), on.y + rand_float(-30, 30), rand_float(30, 120 + 40 * w.size),
 				-w.side * rand_float(0.5, 5.0), rand_float(2, 7), "spray", rand_float(4, 10), 44)
 		k = 0.0
 		if w.size == 3:   # the large wave: one alone does not hold all of it; two, one beside the other, do
-			var beside := 0
-			for h in s.heroes:
-				if h != on and h.st == "guard" and absf(h.y - CY) < 46.0 and absf(h.x - on.x) < 80.0:
-					beside += 1
-			if beside == 0:
+			if holding.size() < 2:
 				k = 0.3 if s.players == 1 else 0.55
 		for t in s.towers:
 			t.wet = 160
@@ -406,7 +421,7 @@ func _score(w: Dictionary) -> void:
 
 func _balls() -> void:
 	for i in s.ball_at.size():
-		if s.t == s.ball_at[i]:
+		if _due("ball%d" % i, s.ball_at[i]):
 			var side: int = s.ball_side[i]
 			var ti := rand_int(0, 1) if side < 0 else rand_int(3, 4)
 			var x0 := -20.0 if side < 0 else Kit.W + 20.0
@@ -425,19 +440,24 @@ func _balls() -> void:
 		b.vz -= b.g
 		b.a += b.vx * 0.06
 		if b.st == "fly":
+			var near := []
 			for h in s.heroes:
-				var kind := Hero.touches(h, b, b.x, b.y, 22.0, b.z - 18.0, b.z + 18.0)
-				if kind != "":
-					b.st = "back"
-					b.vx = h.dir * 7.5
-					b.vz = 5.5
-					b.g = 0.16
-					b.hit = 6
-					s.hold = 3
-					play("pok")
-					s.score[h.slot] += 30
-					s.pops.append({"x": b.x, "y": b.y - b.z - 30.0, "t": 0, "points": 30})
-					break
+				if Hero.touches(h, b, b.x, b.y, 22.0, b.z - 18.0, b.z + 18.0) != "":
+					near.append(h)
+			if not near.is_empty():
+				var h: Dictionary = near[0]
+				if near.size() > 1:
+					h = near[s.lead]
+					s.lead = 1 - int(s.lead)
+				b.st = "back"
+				b.vx = h.dir * 7.5
+				b.vz = 5.5
+				b.g = 0.16
+				b.hit = 6
+				s.hold = 3
+				play("pok")
+				s.score[h.slot] += 30
+				s.pops.append({"x": b.x, "y": b.y - b.z - 30.0, "t": 0, "points": 30})
 			var t: Dictionary = s.towers[b.ti]
 			if b.st == "fly" and absf(b.x - t.x) < 20.0 and b.z < t.h + 10.0:
 				b.st = "drop"
@@ -777,41 +797,70 @@ func _water(c: CanvasItem, w: Dictionary) -> void:
 				var p: Vector2 = front[i + 2]
 				c.draw_circle(p + Vector2(side * 8.0 * Kit.noise(i + s.t / 6), 0), 5.0 + 4.0 * Kit.noise(i + 11), Color(FOAM, 0.8))
 		return
+	# a long round back that runs out of the picture at the front: one smooth sheet, lit in soft bands
 	var crumble: bool = w.fake
-	var rows := 10
-	var peaks := PackedVector2Array()
-	var lips := PackedVector2Array()
+	var rows := 9
+	var steps := BACK_LIT.size()
+	var curves := []          # one curve for each row, from the foot of the back to the foot of the face
+	var tints := PackedColorArray()
+	for j in steps:
+		tints.append(SEA_DEEP.lerp(SEA, BACK_LIT[j]) if BACK_LIT[j] <= 1.0 else SEA.lerp(FOAM, BACK_LIT[j] - 1.0))
+	tints.append_array(PackedColorArray([FOAM, FOAM.darkened(0.12), SEA_DEEP.darkened(0.3), SEA_DEEP.darkened(0.1)]))
 	for r in rows:
-		var u := r / float(rows - 1)
+		var u := r / float(rows - 1) * 2.1       # 1 is the near edge of the beach, the rest is below the picture
 		var y := lerpf(366.0, 530.0, u)
 		var fx: float = edge - side * (d + 4.0 + 12.0 * u + 3.0 * sin(r * 1.3 + s.t * 0.13))
-		var hgt := tall * lerpf(0.72, 1.0, u) * (0.96 + 0.04 * sin(r * 2.1 + s.t * 0.11))
-		var back := fx - fwd * (90.0 + hgt * 1.0)
-		var peak := Vector2(fx - fwd * hgt * 0.22, y - hgt)
-		var over := Vector2(fx + fwd * hgt * 0.02, y - hgt * 0.97)
-		var lip := Vector2(fx + fwd * hgt * 0.2, y - hgt * 0.7)
-		var inner := Vector2(fx + fwd * hgt * 0.06, y - hgt * 0.46)
-		peaks.append(peak)
-		lips.append(lip)
-		var body := PackedVector2Array([Vector2(back, y), Vector2(lerpf(back, peak.x, 0.6), y - hgt * 0.62), peak, over, lip, inner, Vector2(fx, y)])
-		Kit.shape(c, body, SEA_DEEP, 2.5 if r == rows - 1 else 0.0)
-		var face := PackedVector2Array([Vector2(lerpf(back, peak.x, 0.6), y - hgt * 0.62), peak, over, lip, inner, Vector2(fx - fwd * hgt * 0.1, y - hgt * 0.3)])
-		c.draw_colored_polygon(face, SEA.lerp(SEA_DEEP, 0.1 + 0.2 * (1.0 - u)))
-		c.draw_colored_polygon(PackedVector2Array([over.lerp(lip, 0.5), lip, inner, Vector2(fx - fwd * 2.0, y - hgt * 0.62)]), SEA_DEEP.darkened(0.3))
-		if crumble:
+		var hgt := tall * lerpf(0.72, 1.0, minf(u, 1.0)) * (0.97 + 0.03 * sin(r * 1.1 + s.t * 0.09))
+		var deep := 70.0 + hgt * 1.15             # how wide the back is
+		var crest := fx - fwd * hgt * 0.16
+		var line := PackedVector2Array()
+		for j in steps:
+			var k := j / float(steps - 1)
+			line.append(Vector2(crest - fwd * deep * (1.0 - k), y - hgt * pow(sin(k * PI * 0.5), 1.15)))
+		line.append(Vector2(fx + fwd * hgt * 0.06, y - hgt * 0.96))
+		line.append(Vector2(fx + fwd * hgt * 0.2, y - hgt * 0.72))
+		line.append(Vector2(fx + fwd * hgt * 0.07, y - hgt * 0.42))
+		line.append(Vector2(fx + fwd * 5.0, y))
+		curves.append(line)
+	var no_uv := PackedVector2Array()
+	for r in rows - 1:
+		var a: PackedVector2Array = curves[r]
+		var b: PackedVector2Array = curves[r + 1]
+		for j in a.size() - 1:
+			c.draw_primitive(PackedVector2Array([a[j], a[j + 1], b[j + 1], b[j]]), PackedColorArray([tints[j], tints[j + 1], tints[j + 1], tints[j]]), no_uv)
+	c.draw_polyline(curves[0], Kit.INK, 3.0)
+	# streaks of foam left behind on the back, thinner the farther they are from the crest
+	for k in 3:
+		var from: int = steps - 2 - k * 2
+		var streak := PackedVector2Array()
+		for r in rows:
+			var a: PackedVector2Array = curves[r]
+			streak.append(a[from].lerp(a[from + 1], 0.5 + 0.4 * sin(r * 0.8 + k * 2.0 + s.t * 0.06)))
+		c.draw_polyline(streak, Color(FOAM, 0.55 - 0.16 * k), 5.0 - 1.4 * k)
+	# the foam that curls over the top: soft lumps from the crest down to the lip
+	var lumps := []
+	for r in rows - 1:
+		for q in 3:
+			var a: PackedVector2Array = curves[r]
+			var b: PackedVector2Array = curves[r + 1]
+			var m := (q + 0.5 * Kit.noise(r * 5 + q + w.at)) / 3.0
+			var top := a[steps - 1].lerp(b[steps - 1], m)
+			var lip := a[steps + 1].lerp(b[steps + 1], m)
+			var n := Kit.noise(r * 11 + q * 3 + w.at)
+			lumps.append([top.lerp(lip, 0.05 + 0.2 * n), 4.0 + tall * (0.055 + 0.03 * n)])
+			lumps.append([top.lerp(lip, 0.65 + 0.35 * n) + Vector2(0, 2.0 * sin(s.t * 0.2 + r + q)), 3.0 + tall * (0.03 + 0.035 * n)])
+	for l in lumps:
+		c.draw_circle(l[0], l[1] + 2.0, Kit.INK)
+	for l in lumps:
+		c.draw_circle(l[0], l[1], FOAM.darkened(0.1))
+	for l in lumps:
+		c.draw_circle(l[0] + Vector2(-0.15, -0.25) * l[1], l[1] * 0.75, FOAM)
+	if crumble:
+		for r in rows - 3:
 			for k in 3:
-				var fall := fmod(s.t * 1.2 + k * 17.0 + r * 9.0, hgt * 0.9)
-				c.draw_circle(lip + Vector2(fwd * 3.0 * Kit.noise(k + r), fall), 4.0 + 3.0 * Kit.noise(k + r * 5), Color(FOAM, 0.95))
-				c.draw_circle(peak.lerp(Vector2(back, y), 0.2 + 0.2 * k) + Vector2(0, -4), 5.0, Color(FOAM, 0.8))
-	# one ridge of foam along all the crests, inked, and glassy streaks on the face
-	c.draw_polyline(peaks, Kit.INK, 9.0 + tall * 0.06)
-	c.draw_polyline(peaks, FOAM, 5.0 + tall * 0.06)
-	c.draw_polyline(lips, Color(FOAM, 0.85), 4.0)
-	for k in peaks.size():
-		var rr := 4.0 + tall * 0.05 + 3.0 * Kit.noise(k * 3 + w.at)
-		var q := peaks[k].lerp(lips[k], 0.5 + 0.3 * Kit.noise(k + w.at))
-		c.draw_circle(q, rr + 2.0, Kit.INK)
-		c.draw_circle(q, rr, FOAM)
+				var a: PackedVector2Array = curves[r]
+				var fall := fmod(s.t * 1.2 + k * 17.0 + r * 9.0, tall * 0.7)
+				c.draw_circle(a[steps + 1] + Vector2(fwd * 3.0 * Kit.noise(k + r), fall), 4.0 + 3.0 * Kit.noise(k + r * 5), Color(FOAM, 0.95))
 	if w.st == "warn":   # far out: a white line on the sea of the picture tells the side too
 		var hx := 190.0 if side < 0 else 770.0
 		var a := Kit.span(w.t, 0, 30)
