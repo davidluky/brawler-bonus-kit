@@ -28,6 +28,7 @@ const SMASH := 26
 const TURN := 36
 const WRAPPED := 96
 const UNWRAP := 24
+const RIGHT_UP := 8            # whoever wins in the middle of a turn rolls back in this time
 const PIVOT_Y := 250.0
 const R := 150.0
 const Z := 1.3             # the hammocks and the fighters are drawn this much larger than the game's fighters
@@ -75,7 +76,7 @@ func start() -> void:
 	s.ai = {"jit": 3, "lead": 10}
 	s.ham = []
 	for i in 2:
-		s.ham.append({"th": 0.0, "w": 0.0, "wob": 0.0, "st": "ok", "st_t": 0, "smash": -1, "hit_done": false, "last": 0,
+		s.ham.append({"th": 0.0, "w": 0.0, "wob": 0.0, "st": "ok", "st_t": 0, "back": 0.0, "smash": -1, "hit_done": false, "last": 0,
 			"in_win": true, "used": false, "win_t": 0, "nwin": 0, "kick": 99, "bad": 99, "hurt": 99, "dizzy": 0, "flash": 0,
 			"full": 1.0, "tw_o": 0.0, "tw_i": 0.0, "taut_o": true, "taut_i": true, "win": false})
 	s.rest = [[_rope_len(0, false), _rope_len(0, true)], [_rope_len(1, false), _rope_len(1, true)]]
@@ -196,6 +197,11 @@ func _state(i: int) -> void:
 				h.st_t = 0
 				h.wob = 0.0
 				h.dizzy = 70
+		"back":
+			if h.st_t >= RIGHT_UP:
+				h.st = "ok"
+				h.st_t = 0
+				h.wob = 0.0
 		"ok":
 			h.wob = maxf(float(h.wob) - 0.0022, 0.0)
 			if h.smash >= 0:
@@ -343,7 +349,8 @@ func _finish() -> void:
 		if s.winner == i or s.winner == -1:   # on a draw both of them cheer
 			h.win = true
 			if h.st != "ok":
-				h.st = "unwrap" if h.st == "wrapped" else "ok"
+				h.back = _roll(h)
+				h.st = "unwrap" if h.st == "wrapped" else "back"
 				h.st_t = 0
 		elif h.st in ["ok", "unwrap"]:
 			_turn(i)
@@ -538,6 +545,20 @@ func _back(x: float, weight: float) -> float:
 	var u := x / HALF
 	return _bottom(x, weight) + 58.0 * (1.0 - u * u * u * u)
 
+## How far the hammock has turned over: 0 is upright, a whole turn is wrapped.
+func _roll(h: Dictionary) -> float:
+	var st_t: int = h.st_t
+	match h.st:
+		"turn":
+			return TAU * Kit.ease_io(Kit.span(st_t, 0, TURN))
+		"unwrap":
+			return TAU * (1.0 - Kit.ease_io(Kit.span(st_t, 0, UNWRAP)))
+		"wrapped":
+			return TAU
+		"back":
+			return float(h.back) * (1.0 - Kit.ease_io(Kit.span(st_t, 0, RIGHT_UP)))
+	return 0.0
+
 func _hammock(c: CanvasItem, i: int, jolt: Vector2) -> void:
 	var h: Dictionary = s.ham[i]
 	var d := _side(i)
@@ -546,13 +567,7 @@ func _hammock(c: CanvasItem, i: int, jolt: Vector2) -> void:
 	var st: String = h.st
 	var st_t: int = h.st_t
 	var wob: float = h.wob
-	var roll := 0.0
-	if st == "turn":
-		roll = TAU * Kit.ease_io(Kit.span(st_t, 0, TURN))
-	elif st == "unwrap":
-		roll = TAU * (1.0 - Kit.ease_io(Kit.span(st_t, 0, UNWRAP)))
-	elif st == "wrapped":
-		roll = TAU
+	var roll := _roll(h)
 	var rock := wob * 0.2 * sin(s.t * 0.33) + (0.12 * sin(int(h.bad) * 0.9) * (1.0 - Kit.span(int(h.bad), 0, 24)))
 	var sy := cos(roll)
 	if absf(sy) < 0.1:
