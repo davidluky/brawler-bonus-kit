@@ -103,3 +103,13 @@ be drawn as a series of in-betweens.
 | hurt_man | yelps, leans away, 7 ticks |
 | defeat | staggers, sits, the fur falls in tufts, shrinks into a kneeling man who stands up, 140 ticks |
 | walk_home | fetches the poncho and wraps it, sips a chimarrao, bows deeply, walks home with small polite steps |
+
+## Third round of repairs (cards/repairs_3.md)
+
+1. The shadow breaks every attack, whenever it comes: the danger goes away and he shrinks. If he is in the air he ends the leap first and lands as a frightened man, without hurting. Only earth already thrown flies on.
+2. He takes double from the first tick of the shrinking.
+
+*Proof:* 24 bot fights, 19,600 ticks in the shadow: ticks of an attack there 1368 before, now 65; ticks that hurt 251 before, now 14 (the shadow moves after the rules, so each is the one tick when it arrives); plain blows 33 before, now 1.
+
+The bot wins 17 and 16 of 24 (before 15 and 17). Weak point: in the air over the shadow he still takes plain damage until he lands.
+`check` GREEN, film looked at (one picture every 3 seconds). Not played by hand, sounds not listened to.

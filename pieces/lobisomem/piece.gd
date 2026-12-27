@@ -200,21 +200,18 @@ func boss_tick() -> void:
 				if b.t >= s.rest and _shade_at(b.x, 35) < 0.3:
 					_choose(b, h)
 		"pounce":
-			if t < 24 and shade > 0.55:
-				_shrink(b)
-			else:
-				_leap(b, t, 28, 40, 74.0)
-				if t == 48 and s.combo == "twin":
-					s.combo = ""
-					var o := nearest_hero()
-					s.from = Vector2(b.x, b.y)
-					s.to = _target(o)
-					b.dir = 1 if s.to.x > b.x else -1
-					go("twin")
-					strike("twin", s.to.x, s.to.y)
-					play("growl")
-				elif t >= 76:
-					_rest(b)
+			_leap(b, t, 28, 40, 74.0)
+			if t == 48 and s.combo == "twin":
+				s.combo = ""
+				var o := nearest_hero()
+				s.from = Vector2(b.x, b.y)
+				s.to = _target(o)
+				b.dir = 1 if s.to.x > b.x else -1
+				go("twin")
+				strike("twin", s.to.x, s.to.y)
+				play("growl")
+			elif t >= 76:
+				_rest(b)
 		"back":
 			if t <= 16:
 				var u := t / 16.0
@@ -235,9 +232,7 @@ func boss_tick() -> void:
 			if t >= 60:
 				_rest(b)
 		"run":
-			if t < 24 and shade > 0.55:
-				_shrink(b)
-			elif t < 42:
+			if t < 42:
 				if t % 9 == 3:
 					play("scratch")
 					s.fx.append(["spark", b.x + b.dir * 80.0, b.y, s.t])
@@ -259,26 +254,19 @@ func boss_tick() -> void:
 				b.dir = -b.dir
 				_rest(b)
 		"bite":
-			if t < 20 and shade > 0.55:
-				_shrink(b)
-			elif t == 31:
+			if t == 31:
 				play("snap")
 			elif t >= 70:
 				_rest(b)
 		"dig":
-			if t < 20 and shade > 0.55:
-				_shrink(b)
-			else:
-				if t > 6 and t < 36 and t % 6 == 0:
-					play("scratch")
-				if t == 36:
-					play("dig")
-				if t >= 72:
-					_rest(b)
+			if t > 6 and t < 36 and t % 6 == 0:
+				play("scratch")
+			if t == 36:
+				play("dig")
+			if t >= 72:
+				_rest(b)
 		"howl":
-			if t < 24 and shade > 0.55:
-				_shrink(b)
-			elif t == 44:
+			if t == 44:
 				play("howl")
 			elif t >= 104:
 				_rest(b)
@@ -312,6 +300,9 @@ func boss_tick() -> void:
 				_rest(b)
 				if s.phase >= 2 and s.turn % 2 == 0 and nearest_hero().st != "down":
 					_attack(b, nearest_hero(), "howl")
+	# the shadow breaks every attack, whenever it comes; a leap ends first, and he lands as a frightened man
+	if b.z <= 0.0 and b.st in ["pounce", "twin", "run", "bite", "dig", "howl", "skid"] and _shade_at(b.x) > 0.55:
+		_shrink(b)
 	s.form = _form(b)
 	var f: float = s.form
 	b.half = lerpf(30.0, 72.0, f)
@@ -387,7 +378,7 @@ func _rest(b: Dictionary) -> void:
 	s.rest = rest if s.players == 1 else int(rest * 0.7)      # two heroes: he rests less
 
 func _shrink(b: Dictionary) -> void:
-	s.strikes = s.strikes.filter(func(k): return k.t > table()[k.name].warn)
+	s.strikes = s.strikes.filter(func(k): return k.name == "dig" and k.t > table()["dig"].warn)   # only earth already in the air flies on
 	s.combo = ""
 	b.z = 0.0
 	var p: Dictionary = SKY[s.phase - 1]
@@ -480,7 +471,7 @@ func boss_hurt(_kind: String, damage: int, _hero: Dictionary) -> int:
 		return 0
 	s.hit_at = s.t
 	s.hit_y = lerpf(110.0, 70.0, s.form) + b.z
-	if s.form < 0.6:
+	if s.form < 0.6 or b.st == "shrink":
 		play("yelp")
 		return damage * 2
 	return damage
@@ -1111,8 +1102,8 @@ func _beast(c: CanvasItem, b: Dictionary) -> void:
 	if changing:
 		at.x += (Kit.noise(s.t) - 0.5) * 5.0
 	var face: float = s.face
-	if absf(face) < 0.45:
-		face = 0.45 * (1.0 if face >= 0.0 else -1.0)
+	if absf(face) < 0.5:
+		face = 0.5 * (1.0 if face >= 0.0 else -1.0)
 	var hurt: float = maxf(b.flash - 1.0, 0.0) / 6.0
 	var lean := -0.14 * signf(face) * hurt
 	Kit.shadow(c, at, lerpf(80.0, 190.0, ub), b.z)
