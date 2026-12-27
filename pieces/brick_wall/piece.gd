@@ -115,7 +115,7 @@ func _add_weak(k: int, x: float, r: int, sect: int, loose: bool) -> void:
 	if i < 0:
 		i = _cell_at(k, x + BW * 0.5, r)
 	s.cells[k][i] = 5
-	s.weak.append({"k": k, "i": i, "on": false, "loose": loose, "push": -1, "sect": sect, "done": false, "by": 0})
+	s.weak.append({"k": k, "i": i, "on": false, "loose": loose, "push": -1, "sect": sect, "done": false, "by": []})
 
 # ---------------------------------------------------------------- the grid (fixed, computed from the numbers above)
 
@@ -181,14 +181,24 @@ func tick(inputs: Array) -> void:
 	for i in s.players:
 		var h: Dictionary = s.heroes[i]
 		var hand: int = inputs[i] if s.t < PLAY and not s.cheered else 0
+		if s.timeup:      # the wall still stands: they cough into their hands, three times
+			hand = Kit.GUARD if _cough(i) else 0
 		Hero.step(h, hand)
 		var back: float = WY[mini(s.w, 2)] + 8.0
 		h.y = maxf(h.y, back)
 	if s.t >= PLAY and s.fin < 0 and not s.timeup:
 		s.timeup = true
 		play("bell")
-		for h in s.heroes:
-			Hero.cheer(h)
+	if s.timeup:
+		for i in s.players:
+			var since: int = s.t - PLAY - 24 - 9 * i
+			if since >= 0 and since < 84 and since % 28 == 4:
+				var h: Dictionary = s.heroes[i]
+				play("cough")
+				for k in 3:
+					_puff(h.x + h.dir * rand_float(26, 44), h.y + 1.0, rand_float(140, 158), rand_float(8, 15))
+			elif since == 96:
+				s.pops.append({"x": s.heroes[i].x, "y": s.heroes[i].y - 196.0, "t": 0, "text": "?", "size": 44})
 	if s.w == 2 and s.fin < 0:
 		s.lean = minf(s.lean + 1.0 / 900.0, 1.0)
 		if s.t % 100 == 0:
@@ -208,6 +218,10 @@ func tick(inputs: Array) -> void:
 	_puffs()
 	_ending()
 
+func _cough(i: int) -> bool:
+	var since: int = s.t - PLAY - 24 - 9 * i
+	return since >= 0 and since < 84 and since % 28 < 18
+
 ## Two players on the tall wall: a weak brick pushed in alone slides back out after half a second.
 func _springs() -> void:
 	for e in s.weak:
@@ -221,6 +235,7 @@ func _hits() -> void:
 	if s.w > 2 or s.timeup:
 		return
 	var k: int = s.w
+	var blows := []       # every blow is seen first, and only then they land: [who, the weak brick or {}, the other brick]
 	for h in s.heroes:
 		var b: Dictionary = Hero.blow(h)
 		if b.is_empty() or h.get("spent", -1) == h.swing:
@@ -250,7 +265,7 @@ func _hits() -> void:
 				break
 		if not found.is_empty():
 			h.spent = h.swing
-			_hit_weak(h, found)
+			blows.append([h, found, -1])
 			continue
 		var best := -1
 		var near := 999.0
@@ -269,7 +284,23 @@ func _hits() -> void:
 					best = i
 		if best >= 0:
 			h.spent = h.swing
-			_crack(h, k, best)
+			blows.append([h, {}, best])
+	var seen := []
+	for one in blows:
+		var e: Dictionary = one[1]
+		if e.is_empty():
+			if int(s.cells[k][one[2]]) > 0:
+				_crack(one[0], k, one[2])
+			continue
+		if seen.has(e.i):
+			continue
+		seen.append(e.i)
+		var who := []
+		for other in blows:     # both on the same weak brick: it is a blow of both
+			if not other[1].is_empty() and other[1].i == e.i:
+				who.append(other[0])
+		if not e.done:
+			_hit_weak(who, e)
 
 func _crack(h: Dictionary, k: int, i: int) -> void:
 	if int(s.cells[k][i]) < 4:
@@ -283,7 +314,8 @@ func _crack(h: Dictionary, k: int, i: int) -> void:
 	_puff(q.get_center().x - int(h.dir) * 14.0, WY[k] + 6.0, q.position.y + BH * 0.3, 16.0)
 	_puff(q.get_center().x, WY[k] + 6.0, q.position.y, 12.0)
 
-func _hit_weak(h: Dictionary, e: Dictionary) -> void:
+func _hit_weak(who: Array, e: Dictionary) -> void:
+	var h: Dictionary = who[0]
 	var k: int = e.k
 	var q := _rect(k, e.i)
 	if e.loose:
@@ -294,7 +326,8 @@ func _hit_weak(h: Dictionary, e: Dictionary) -> void:
 		s.flash = [k, e.i, s.t]
 		s.fly.append([q.get_center().x, WY[k] + 6.0, q.position.y + 2.0, int(h.dir) * 1.6 + rand_float(-0.5, 0.5), rand_float(1.4, 2.2),
 			rand_float(2.0, 3.5), 0.0, int(h.dir) * rand_float(0.08, 0.16), 0, rand_int(0, 999), q.size.x, 0, -1.0])
-		s.score[h.slot] += 10
+		for one in who:
+			s.score[one.slot] += 10 / who.size()
 		s.pops.append({"x": q.get_center().x, "y": WY[k] - q.end.y - 10.0, "t": 0, "text": "10", "size": 22})
 		_puff(q.get_center().x, WY[k] + 6.0, q.position.y + BH * 0.5, 20.0)
 		return
@@ -302,7 +335,9 @@ func _hit_weak(h: Dictionary, e: Dictionary) -> void:
 		_crack(h, k, e.i)
 		return
 	e.push = s.t
-	e.by = h.slot
+	e.by = []
+	for one in who:
+		e.by.append(one.slot)
 	var group := []
 	for o in s.weak:
 		if o.k == k and not o.done and o.sect == e.sect:
@@ -323,12 +358,13 @@ func _collapse(k: int, sect: int, group: Array) -> void:
 	var holes := []
 	for e in group:
 		e.done = true
-		if not slots.has(e.by):
-			slots.append(e.by)
+		for slot in e.by:
+			if not slots.has(slot):
+				slots.append(slot)
 		var q := _rect(k, e.i)
 		holes.append(q)
 		s.cells[k][e.i] = 0
-		var dir: int = s.heroes[e.by].dir
+		var dir: int = s.heroes[e.by[0]].dir
 		# punched through: it tumbles away behind the wall
 		s.fly.append([q.get_center().x, WY[k] - 2.0, q.position.y, dir * 1.2, -2.6, 2.4, 0.0, dir * 0.2, 0, k * 1000 + int(e.i), q.size.x, 0, -1.0])
 		s.pops.append({"x": q.get_center().x, "y": WY[k] - q.position.y - BH * 0.5, "t": 0, "text": "", "size": 70, "burst": true})
@@ -456,17 +492,17 @@ func _lie(f: Array) -> void:
 	band.append([f[FX], y, f[FP] if f[FP] >= 0.0 else 0.0, f[FA], f[FT], f[FW]])
 
 func _bonk(f: Array) -> void:
+	var x: float = f[FX]
 	for h in s.heroes:
 		if absf(float(f[FX]) - float(h.x)) < 34.0 and absf(float(f[FY]) - float(h.y)) < 22.0 and f[FZ] < 170.0 and f[FZ] > 60.0:
-			var got := Hero.hurt(h, 0, f[FX])
+			var got := Hero.hurt(h, 0, x)
 			if got == "":
 				continue
 			play("bonk" if got == "hit" else "tok")
 			f[FVZ] = 2.5
-			f[FVX] = (1.0 if float(f[FX]) < float(h.x) else -1.0) * -2.0
+			f[FVX] = (1.0 if x < float(h.x) else -1.0) * -2.0
 			if got == "hit":
 				s.pops.append({"x": h.x, "y": h.y - 200.0, "t": 0, "text": "OW!", "size": 24})
-			return
 
 func _puff(x: float, y: float, z: float, size: float) -> void:
 	if s.puffs.size() >= 80:
@@ -1054,77 +1090,30 @@ func _man(c: CanvasItem) -> void:
 	c.draw_line(hand, hand + Vector2(-12, -8), INK, 4.0)
 	c.draw_line(hand, hand + Vector2(-12, -8), Color("c9c9d6"), 2.0)
 
-## The fighter of the kit, redrawn so that dust can whiten him. Only his eyes stay clean.
+## The fighter as the game draws him, and the dust over him: a pale veil on the body and a few loose puffs.
 func _hero(c: CanvasItem, h: Dictionary) -> void:
-	var dust: float = s.dust[h.slot] if h.slot < 2 else 0.0
-	if dust < 0.05:
-		Hero.draw(c, h, s.t)
+	Hero.draw(c, h, s.t)
+	var dust: float = minf(s.dust[h.slot], 1.0)
+	if dust < 0.05 or (h.blink > 0 and h.st != "hurt" and (h.blink / 3) % 2 == 1):
 		return
-	Kit.shadow(c, Vector2(h.x, h.y), 78 if h.st != "down" else 150, h.z)
-	if h.blink > 0 and h.st != "hurt" and (h.blink / 3) % 2 == 1:
-		return
-	var p: Dictionary = Hero._pose(h, s.t)
-	var d := minf(dust, 1.0) * 0.88
-	var cloth: Color = (Hero.CLOTH[h.slot] as Color).lerp(DUSTC, d)
-	var trim: Color = (Hero.TRIM[h.slot] as Color).lerp(DUSTC, d)
-	var skin := Color("d9a074").lerp(DUSTC, d)
-	var dark := cloth.darkened(0.3)
-	c.draw_set_transform(Vector2(h.x, h.y - h.z), 0.0, Vector2(h.dir, 1))
-	var hip := _v(p.hip)
-	var chest := _v(p.chest)
-	var head := _v(p.head)
-	var hand_a := _v(p.hand_a)
-	var hand_b := _v(p.hand_b)
-	var foot_a := _v(p.foot_a)
-	var foot_b := _v(p.foot_b)
-	var elbow_b := Kit.joint(chest + Vector2(-9, 3), hand_b, 35, 35, -1)
-	Kit.limb(c, chest + Vector2(-9, 3), elbow_b, 9, 8, skin.darkened(0.12))
-	Kit.limb(c, elbow_b, hand_b, 8, 7, skin.darkened(0.12))
-	Kit.disc(c, hand_b, 10, trim.darkened(0.15))
-	var knee_b := Kit.joint(hip + Vector2(-7, 0), foot_b, 43, 43, 1)
-	Kit.limb(c, hip + Vector2(-7, 0), knee_b, 14, 11, dark.darkened(0.12))
-	Kit.limb(c, knee_b, foot_b, 11, 8, dark.darkened(0.12))
-	Kit.limb(c, foot_b, foot_b + Vector2(13, 1), 8, 6, trim.darkened(0.2))
-	var knee_a := Kit.joint(hip + Vector2(6, 0), foot_a, 43, 43, 1)
-	Kit.limb(c, hip + Vector2(6, 0), knee_a, 15, 12, dark)
-	Kit.limb(c, knee_a, foot_a, 12, 8, dark)
-	Kit.limb(c, foot_a, foot_a + Vector2(14, 1), 8, 6, trim)
-	Kit.limb(c, hip, chest, 16, 21, cloth)
-	c.draw_line(hip + Vector2(-15, -5), hip + Vector2(15, -5), trim, 6)
-	var wave := sin(s.t * 0.17) * 6 + (10.0 if h.st == "walk" else 0.0)
-	for i in 2:
-		var tail := PackedVector2Array([head + Vector2(-15, -5), head + Vector2(-29, 1 + i * 7 - wave * 0.4), head + Vector2(-43, 7 + i * 9 - wave)])
-		c.draw_polyline(tail, Kit.INK, 8)
-		c.draw_polyline(tail, trim, 4)
-	Kit.limb(c, chest + Vector2(2, -12), head, 7, 7, skin)
-	Kit.disc(c, head, 17, skin)
-	c.draw_line(head + Vector2(-17, -5), head + Vector2(17, -7), trim, 7)
-	if dust > 0.4:   # clean skin where the eyes were shut, and the eyes
-		var shut: bool = (s.t + h.slot * 37) % 100 < 6
-		for ex in [5.0, 13.0]:
-			var at := head + Vector2(ex, 1)
-			c.draw_circle(at, 5.0, Color("d9a074"))
-			if shut:
-				c.draw_line(at + Vector2(-3, 0), at + Vector2(3, 0), INK, 2.0)
-			else:
-				c.draw_circle(at, 3.0, Color.WHITE)
-				c.draw_circle(at + Vector2(1, 0), 1.8, INK)
-	var elbow_a := Kit.joint(chest + Vector2(7, 3), hand_a, 35, 35, -1)
-	Kit.limb(c, chest + Vector2(7, 3), elbow_a, 10, 9, skin)
-	Kit.limb(c, elbow_a, hand_a, 9, 8, skin)
-	Kit.disc(c, hand_a, 11, trim)
-	for j in 5:   # dust still drifting off him
-		var a := fposmod(s.t * 0.7 + j * 20.0, 100.0) / 100.0
-		c.draw_circle(Vector2(-20 + j * 9, -40 - j * 25 - a * 30), 3.0 + 4.0 * a, Color(DUSTC, 0.5 * (1.0 - a) * dust))
-	c.draw_set_transform(Vector2.ZERO)
-
-func _v(p: Vector2) -> Vector2:
-	return Vector2(p.x, -p.y)
+	var low: bool = h.st == "down"
+	for j in 32:      # the veil: soft lumps from the shoes to the hair, thicker on the shoulders and the head
+		var u := j / 31.0
+		var wide := 17.0 - 5.0 * u
+		var at := Vector2((Kit.noise(j * 3 + int(h.slot)) - 0.5) * wide * 1.5, -10.0 - 160.0 * u)
+		if low:
+			at = Vector2(at.y + 85.0, -14.0 + at.x * 0.5)
+		c.draw_circle(Vector2(h.x, h.y - h.z) + Vector2(at.x * h.dir, at.y), 13.0 + 5.0 * Kit.noise(j * 7 + 2), Color(DUSTC, dust * (0.1 + 0.08 * u)))
+	for j in 6:       # loose puffs that drift off him
+		var a := fposmod(s.t * 0.8 + j * 17.0, 100.0) / 100.0
+		var side := -1.0 if j % 2 == 0 else 1.0
+		c.draw_circle(Vector2(h.x + side * (16.0 + 14.0 * a + 6.0 * Kit.noise(j)), h.y - h.z - 40.0 - j * 22.0 - a * 26.0), 4.0 + 6.0 * a, Color(DUSTC, 0.6 * (1.0 - a) * dust))
 
 func make_sounds() -> Dictionary:
 	return {
 		"thud": Synth.mix([Synth.tone(170, 70, 0.14, 0.6, "triangle"), Synth.hiss(0.1, 0.35, 0.4)]),
 		"crack": Synth.mix([Synth.hiss(0.16, 0.7, 0.05), Synth.tone(420, 90, 0.2, 0.5, "square"), Synth.tone(90, 40, 0.35, 0.6)]),
+		"cough": Synth.mix([Synth.hiss(0.09, 0.5, 0.35), Synth.tone(210, 120, 0.1, 0.35, "saw")]),
 		"clack": Synth.mix([Synth.tone(620, 380, 0.08, 0.45, "triangle"), Synth.hiss(0.05, 0.3, 0.1)]),
 		"creak": Synth.mix([Synth.tone(95, 150, 0.55, 0.22, "saw", 0.08), Synth.tone(190, 240, 0.4, 0.08, "square", 0.1)]),
 		"land": Synth.mix([Synth.tone(130, 60, 0.12, 0.45, "triangle"), Synth.hiss(0.12, 0.35, 0.55)]),
