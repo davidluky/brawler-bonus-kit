@@ -109,6 +109,9 @@ func start() -> void:
 				else:
 					at += rand_int(10, 22)
 				s.queue.append(d)
+	s.rung = false
+	s.gusts = 0        # how many gusts have been heard
+	s.lead = rand_int(0, 1)
 	if s.players == 1:
 		s.heroes[0].x = 480.0
 	for i in s.players:
@@ -176,17 +179,19 @@ func tick(inputs: Array) -> void:
 	if s.hold > 0:
 		s.hold -= 1
 		return
-	for g in GUSTS.size():
-		if s.t == maxi(GUSTS[g].at - 80, 1):
-			play("whoosh")
-	if s.t == PLAY:
+	if s.gusts < GUSTS.size() and s.t >= maxi(GUSTS[s.gusts].at - 80, 1):
+		s.gusts += 1
+		play("whoosh")
+	var bell: bool = s.t >= PLAY and not s.rung   # never "==": the freeze of a catch can skip a tick
+	if bell:
+		s.rung = true
 		play("bell")
 		for i in s.players:
 			if s.ghost[i] > 0:
 				s.ghost[i] = 1
 	for i in s.players:
 		_person(i, inputs[i] if s.t < PLAY else 0)
-		if s.t == PLAY:
+		if bell:
 			Hero.cheer(s.heroes[i])
 	_release()
 	_fly()
@@ -330,7 +335,10 @@ func _catch() -> void:
 	var keep := []
 	for d in s.air:
 		var k: Dictionary = KINDS[d.k]
-		var taken := false
+		var near := -1       # the nearest one takes it
+		var gap := 0.0
+		var tie := false
+		var grabs := [false, false]
 		for i in s.players:
 			if s.ghost[i] > 0 or d.skip == i or d.wait > 0:
 				continue
@@ -343,14 +351,23 @@ func _catch() -> void:
 				continue
 			if d.z < h.z + 85.0 or d.z > h.z + top:
 				continue
-			taken = true
-			if (d.k == "sheet" or d.k == "pants") and not grab:
-				_drape(i, d)
-			else:
-				_take(i, d)
-			break
-		if not taken:
+			grabs[i] = grab
+			var far := Vector2(d.x - h.x, d.y - h.y).length()
+			if near >= 0 and absf(far - gap) < 0.5:
+				tie = true
+			elif near < 0 or far < gap:
+				near = i
+				gap = far
+		if near < 0:
 			keep.append(d)
+			continue
+		if tie:
+			near = s.lead
+			s.lead = 1 - near
+		if (d.k == "sheet" or d.k == "pants") and not grabs[near]:
+			_drape(near, d)
+		else:
+			_take(near, d)
 	s.air = keep
 
 func _drape(i: int, d: Dictionary) -> void:
@@ -401,9 +418,14 @@ func _folding() -> void:
 		var i: int = f.who
 		var pile: Dictionary = s.pile[i]
 		var items: Array = pile.items
-		var to: int = f.to
+		var to := -1
+		if f.k == "sock":      # its mate may have landed while this one was still in the air
+			for j in items.size():
+				if items[j].k == "sock" and items[j].mate == f.mate and not items[j].pair:
+					to = j
+					break
 		var it := {"k": f.k, "c": f.c, "pat": f.pat, "n": f.n, "mate": f.mate, "hem": f.hem, "pair": false, "sq": 0.4, "fl": 0}
-		if to >= 0 and to < items.size() and items[to].k == "sock" and items[to].mate == f.mate and not items[to].pair:
+		if to >= 0:
 			items[to].pair = true
 			items[to].sq = 0.6
 			items[to].fl = 6
