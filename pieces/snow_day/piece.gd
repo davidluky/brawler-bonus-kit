@@ -25,7 +25,7 @@ const WOOD := Color("b5633a")
 const PINES := [[205.0, 176.0], [765.0, 170.0]]
 
 func info() -> Dictionary:
-	return {"kind": "bonus", "title": "Snow day", "city": "curitiba", "seconds": 28}
+	return {"kind": "bonus", "title": "Snow day", "city": "curitiba", "seconds": 28, "players": 4}
 
 func start() -> void:
 	s.rival = 0
@@ -50,7 +50,45 @@ func start() -> void:
 		s.foe = Hero.make(1, 730.0, 440.0, -1)
 	else:
 		s.heroes[1].x = 730.0
+	s.luck = 0
+	s.best = []
+	if s.players > 2:
+		s.luck = rand_int(0, 9999)      # places turn with each game
+		for list in [s.charge, s.ready, s.white, s.walked, s.points, s.mess, s.giant.in]:
+			while list.size() < s.players:
+				list.append(list[0] * 1)
+		if s.players == 3:              # a third cover, in the middle, at the back
+			s.cover[0].x = 262.0
+			s.cover[1].x = 700.0
+			s.cover.insert(1, {"kind": "man", "x": 480.0, "y": 388.0, "hp": 5, "hit": 0})
+		for i in s.players:
+			var at: Vector2 = [Vector2(190, 446), Vector2(480, 370), Vector2(770, 446)][_place(i)] if s.players == 3 else [Vector2(170, 398), Vector2(240, 460), Vector2(790, 398), Vector2(720, 460)][_place(i)]
+			s.heroes[i].x = at.x
+			s.heroes[i].y = at.y
+			s.heroes[i].dir = 1 if at.x < 480.0 or at.x == 480.0 and int(s.luck) % 2 == 0 else -1
+		return
 	s.heroes[0].x = 230.0   # 500 px apart, under FAR: a three is earned by walking to the far end
+
+func _many() -> int:
+	return maxi(s.players, 2)
+
+func _place(i: int) -> int:
+	return i if s.players < 3 else (i + int(s.luck)) % int(s.players)
+
+## With four: 0 the friends on the left, 1 the friends on the right. Otherwise everybody is alone.
+func _team(i: int) -> int:
+	return _place(i) / 2 if s.players == 4 else i
+
+func _cover_of(i: int) -> int:
+	return _place(i) / 2 if s.players == 4 else _place(i)
+
+## Who can be hit by a ball of `by`: the other one; with three both others, with four the two of the other side.
+func _foes(by: int) -> Array:
+	var out := []
+	for i in _many():
+		if _team(i) != _team(by):
+			out.append(i)
+	return out
 
 func _folk() -> Array:
 	return s.heroes if s.players > 1 else [s.heroes[0], s.foe]
@@ -68,13 +106,17 @@ func tick(inputs: Array) -> void:
 		return
 	var folk := _folk()
 	if s.t < PLAY:
-		for i in 2:
+		for i in _many():
 			var hand: int = inputs[i] if i < s.players else _rival_hand()
 			_person_tick(folk[i], i, hand)
+		if s.players > 2:
+			_part()
 	else:
 		_roll(folk)
 	_balls_tick(folk)
 	_lumps_tick()
+	for i in range(2, s.players):
+		s.white[i] = maxi(s.white[i] - 1, 0)
 	for i in 2:
 		s.white[i] = maxi(s.white[i] - 1, 0)
 		s.pine[i] = maxi(s.pine[i] - 1, 0)
@@ -86,10 +128,24 @@ func tick(inputs: Array) -> void:
 			play("rumble")
 		_lump(rand_float(30, 300), rand_float(370, 480), 2.0, rand_float(-1, 1), rand_float(2, 4), rand_float(4, 7))
 	s.score[0] = s.points[0]
-	if s.players > 1:
+	if s.players > 2:
+		for i in s.players:
+			s.score[i] = s.points[i]
+	elif s.players > 1:
 		s.score[1] = s.points[1]
 	else:
 		s.rival = s.points[1]
+
+## Three or four never stand on the same point: they slide apart, both by the same.
+func _part() -> void:
+	for i in s.players:
+		for j in i:
+			var a: Dictionary = s.heroes[j]
+			var b: Dictionary = s.heroes[i]
+			if absf(a.x - b.x) < 50.0 and absf(a.y - b.y) < 20.0:
+				var way := 1.0 if b.x > a.x or b.x == a.x and int(s.luck) % 2 == 0 else -1.0
+				a.x = clampf(a.x - way * 1.6, Kit.X_EDGE, Kit.W - Kit.X_EDGE)
+				b.x = clampf(b.x + way * 1.6, Kit.X_EDGE, Kit.W - Kit.X_EDGE)
 
 func _rival_hand() -> int:
 	if s.wait == 0 and rand_int(1, 110) == 1:   # now and then the rival looks at the snow and forgets the war
@@ -150,8 +206,10 @@ func _whiten(h: Dictionary, i: int, by: int, points: int, from_x: float) -> bool
 		return false
 	h.vx *= 0.35   # snow pushes, it does not throw you across the park
 	s.white[i] = 170
-	s.points[by] += points
-	s.hold = 3 + points
+	for k in _many():            # two friends share their points
+		if _team(k) == _team(by):
+			s.points[k] += points
+	s.hold = 3 + points if s.players < 4 else 3      # four throw twice as much: shorter stops keep the length
 	s.shake = 4 + points * 2
 	play("splat")
 	play("giggle%d" % i)
@@ -163,7 +221,6 @@ func _balls_tick(folk: Array) -> void:
 		b.vz -= GRAVITY
 		b.z += b.vz
 		b.a += b.vx * 0.04
-		var other: Dictionary = folk[1 - b.by]
 		for k in s.cover:
 			var tall: float = (128.0 if k.hp > 2 else 74.0) if k.kind == "man" else (86.0 if k.hp > 2 else 48.0)
 			if k.hp > 0 and b.r > 0.0 and absf(b.x - k.x) < 30.0 + b.r and absf(b.y - k.y) < 30.0 and b.z < tall:
@@ -182,17 +239,19 @@ func _balls_tick(folk: Array) -> void:
 					play("puff")
 				s.hold = maxi(s.hold, 2)
 				b.r = 0.0
-		if b.r > 0.0 and s.t < PLAY and other.blink == 0 and absf(b.x - other.x) < 24.0 + b.r and absf(b.y - other.y) < 34.0 and b.z > other.z - 6.0 and b.z < other.z + (150.0 if s.charge[1 - b.by] > 6 else 184.0):
-			var far: bool = absf(other.x - float(b.from)) > FAR
-			var face: float = 112.0 if s.charge[1 - b.by] > 6 else 140.0
-			var k: float = (float(other.x) - float(b.x)) / float(b.vx) if absf(b.vx) > 0.5 else 0.0
-			var mid: float = float(b.z) + float(b.vz) * k - GRAVITY * 0.5 * k * k - float(other.z)   # how high it crosses the body
-			var points := 3 if far else 2 if mid > face else 1
-			var at := Vector2(b.x, b.y - b.z)
-			if _whiten(other, 1 - b.by, b.by, points, b.x - b.vx * 4.0):
-				s.pops.append({"x": at.x, "y": at.y, "t": 0, "points": points, "n": b.n})
-				_splat(b, 14)
-				b.r = 0.0
+		for o: int in _foes(b.by):
+			var other: Dictionary = folk[o]
+			if b.r > 0.0 and s.t < PLAY and other.blink == 0 and absf(b.x - other.x) < 24.0 + b.r and absf(b.y - other.y) < 34.0 and b.z > other.z - 6.0 and b.z < other.z + (150.0 if s.charge[o] > 6 else 184.0):
+				var far: bool = absf(other.x - float(b.from)) > FAR
+				var face: float = 112.0 if s.charge[o] > 6 else 140.0
+				var k: float = (float(other.x) - float(b.x)) / float(b.vx) if absf(b.vx) > 0.5 else 0.0
+				var mid: float = float(b.z) + float(b.vz) * k - GRAVITY * 0.5 * k * k - float(other.z)   # how high it crosses the body
+				var points := 3 if far else 2 if mid > face else 1
+				var at := Vector2(b.x, b.y - b.z)
+				if _whiten(other, o, b.by, points, b.x - b.vx * 4.0):
+					s.pops.append({"x": at.x, "y": at.y, "t": 0, "points": points, "n": b.n})
+					_splat(b, 14)
+					b.r = 0.0
 		for i in 2:   # the branches of the pines
 			if b.r > 0.0 and s.pine[i] == 0 and b.vz < 3.5 and absf(b.x - PINES[i][0]) < 62.0 and absf(b.y - b.z - PINES[i][1] - 12.0) < 34.0:
 				s.pine[i] = 330
@@ -203,8 +262,10 @@ func _balls_tick(folk: Array) -> void:
 					var y := rand_float(385, 470)
 					_lump(PINES[i][0] + rand_float(-60, 60), y, y - PINES[i][1] - rand_float(0, 26), rand_float(-0.6, 0.6), rand_float(-2, 1), rand_float(6, 15))
 				s.pops.append({"x": PINES[i][0], "y": PINES[i][1], "t": 0, "points": 0, "n": b.n})
-				if absf(other.x - PINES[i][0]) < 66.0 and _whiten(other, 1 - b.by, b.by, 1, other.x + 1.0):
-					s.pops.append({"x": other.x, "y": other.y - 190.0, "t": 0, "points": 1, "n": b.n})
+				for o: int in _foes(b.by):
+					var other: Dictionary = folk[o]
+					if absf(other.x - PINES[i][0]) < 66.0 and _whiten(other, o, b.by, 1, other.x + 1.0):
+						s.pops.append({"x": other.x, "y": other.y - 190.0, "t": 0, "points": 1, "n": b.n})
 		if b.r > 0.0 and b.z <= 4.0:
 			_splat(b, 8)
 			play("puff")
@@ -228,7 +289,10 @@ func _roll(folk: Array) -> void:
 	var g: Dictionary = s.giant
 	if s.t == PLAY:
 		play("avalanche")
-		for i in 2:
+		for i in s.players if s.players > 2 else 0:
+			if s.points[i] == s.points.max():
+				s.best.append(i)
+		for i in _many():
 			s.charge[i] = 0
 			folk[i].z = 0.0
 			folk[i].st = "idle"
@@ -245,7 +309,7 @@ func _roll(folk: Array) -> void:
 	if absf(gone) > 2.0 and s.t % 3 == 0:
 		s.shake = 5
 		_lump(g.x - signf(gone) * g.r * 0.6, 470.0, 6.0, -signf(gone) * rand_float(0, 3), rand_float(2, 6), rand_float(5, 12))
-	for i in 2:
+	for i in _many():
 		var h: Dictionary = folk[i]
 		if g.in[i] == 0:
 			h.t += 1
@@ -272,7 +336,7 @@ func _roll(folk: Array) -> void:
 		for q in 22:
 			_lump(480.0 + rand_float(-60, 60), 440.0, 250.0, rand_float(-6, 6), rand_float(2, 7), rand_float(5, 13))
 	if s.t > CATCH + 20 and s.t % 50 == 0:
-		play("giggle%d" % (int(s.t / 50) % 2))
+		play("giggle%d" % (int(s.t / 50) % _many()))
 
 func finished() -> bool:
 	return s.t >= ENDING
@@ -280,22 +344,23 @@ func finished() -> bool:
 # ---------------------------------------------------------------- the simple player
 
 func bot(p: int) -> int:
-	if Kit.noise(int(s.t) / 45 + p * 13 + 2) < 0.12:
+	if Kit.noise(int(s.t) / 45 + p * 13 + 2 + int(s.luck)) < 0.12:
 		return 0
 	return _brain(p)
 
 func _brain(p: int) -> int:
 	var h: Dictionary = _folk()[p]
-	var o: Dictionary = _folk()[1 - p]
+	var plan := int(s.t) / 100 + p * 19 + int(s.luck)
+	var foe := 1 - p if s.players < 3 else _prey(p, plan)
+	var o: Dictionary = _folk()[foe]
 	var dx: float = o.x - h.x
-	var plan := int(s.t) / 100 + p * 19
 	for b in s.balls:   # sees a ball coming: jumps, not always and not always in time
-		if b.by != p and b.vz < -1.0 and absf(b.x - h.x) < 130.0 and absf(b.y - h.y) < 34.0 and Kit.noise(b.n + p) < 0.4 and s.charge[p] == 0:
+		if _team(b.by) != _team(p) and b.vz < -1.0 and absf(b.x - h.x) < 130.0 and absf(b.y - h.y) < 34.0 and Kit.noise(b.n + p) < 0.4 and s.charge[p] == 0:
 			return Kit.UP if h.y > 410.0 else Kit.DOWN
 	var side := Kit.RIGHT if dx > 0.0 else Kit.LEFT
 	if s.charge[p] > 0:
 		var aim := absf(dx)
-		var wall: Dictionary = s.cover[1 - p]
+		var wall: Dictionary = s.cover[_cover_of(foe)]
 		if wall.hp > 0 and absf(float(wall.x) - float(o.x)) < 60.0 and Kit.noise(plan * 3 + 5) < 0.6:
 			aim = absf(float(wall.x) - h.x) - 10.0   # knock the wall down first
 		var want := (aim / 76.0 - 3.0) / 7.5 + (Kit.noise(plan * 7) - 0.45) * 0.3
@@ -307,12 +372,17 @@ func _brain(p: int) -> int:
 		return 0
 	# between two throws it walks to a new place on its own half
 	var goal := Vector2(110.0 + 290.0 * Kit.noise(plan), 370.0 + 105.0 * Kit.noise(plan + 500))
-	if p == 1:
+	var right: bool = p == 1 if s.players < 3 else _place(p) >= 2
+	if s.players == 3 and _place(p) == 1:
+		goal.x = 360.0 + 240.0 * Kit.noise(plan)
+	if s.players == 4:                   # two friends share their half: one keeps to the back, one to the front
+		goal.y = (366.0 if _place(p) % 2 == 0 else 428.0) + 48.0 * Kit.noise(plan + 500)
+	if right:
 		goal.x = 960.0 - goal.x
-	var mine: Dictionary = s.cover[p]
+	var mine: Dictionary = s.cover[_cover_of(p)]
 	if mine.hp > 0 and Kit.noise(plan + 900) < 0.4:   # crouch right behind your own cover
-		goal = Vector2(float(mine.x) + (-18.0 if p == 0 else 18.0), float(mine.y) - 14.0)
-	if int(s.t + p * 31) % 100 < 46:
+		goal = Vector2(float(mine.x) + (18.0 if right else -18.0), float(mine.y) - 14.0)
+	if int(s.t + p * 31 + int(s.luck)) % 100 < 46:
 		var out := 0
 		if absf(goal.x - h.x) > 8.0:
 			out |= Kit.RIGHT if goal.x > h.x else Kit.LEFT
@@ -324,6 +394,20 @@ func _brain(p: int) -> int:
 	if h.dir != (1 if dx > 0.0 else -1):
 		return side
 	return Kit.PUNCH | side
+
+## Whom he throws at, one plan long: mostly somebody who can be hit now and stands in his own depth.
+func _prey(p: int, plan: int) -> int:
+	var best := -1
+	var cost := 9999.0
+	for o: int in _foes(p):
+		var q: Dictionary = s.heroes[o]
+		var far := absf(q.y - s.heroes[p].y) + 0.12 * absf(q.x - s.heroes[p].x) + 110.0 * Kit.noise(plan * 5 + o * 31)
+		if q.blink > 20:
+			far += 150.0
+		if far < cost:
+			cost = far
+			best = o
+	return best
 
 # ---------------------------------------------------------------- drawing
 
@@ -356,7 +440,7 @@ func draw(c: CanvasItem) -> void:
 	var folk := _folk()
 	var g: Dictionary = s.giant
 	var order := []
-	for i in 2:
+	for i in _many():
 		if g.in[i] == 0:
 			order.append([float(folk[i].y), 0, i])
 	for k in s.cover:
@@ -368,6 +452,12 @@ func draw(c: CanvasItem) -> void:
 	if s.t >= PLAY:
 		order.append([452.0, 4, 0])
 	order.sort_custom(func(a, b): return a[0] < b[0])
+	if s.players == 4 and s.t < PLAY:        # who belongs together: a ring in the snow
+		for i in 4:
+			c.draw_set_transform(Vector2(folk[i].x, folk[i].y + 3), 0.0, Vector2(1, 0.34))
+			c.draw_arc(Vector2.ZERO, 46, 0, TAU, 28, Kit.INK, 10)
+			c.draw_arc(Vector2.ZERO, 46, 0, TAU, 28, Color("ffd23f") if _team(i) == 0 else Color("ff4d5e"), 6)
+		c.draw_set_transform(Vector2.ZERO)
 	for one in order:
 		match one[1]:
 			0:
@@ -392,6 +482,10 @@ func draw(c: CanvasItem) -> void:
 			4:
 				_giant(c, folk, jolt)
 	_pines(c, jolt)
+	if s.players > 2 and s.t < 100:          # everybody finds his own fighter first
+		for i in s.players:
+			var tip := Vector2(folk[i].x, folk[i].y - folk[i].z - 206.0 - 6.0 * absf(sin(s.t * 0.12)))
+			Kit.shape(c, PackedVector2Array([tip, tip + Vector2(-13, -20), tip + Vector2(13, -20)]), Hero.CLOTH[i])
 	for p in s.pops:
 		_pop(c, p)
 	_flakes(c)
@@ -550,9 +644,9 @@ func _giant(c: CanvasItem, folk: Array, jolt: Vector2) -> void:
 	var win: int = 0 if s.points[0] >= s.points[1] else 1
 	var tie: bool = s.points[0] == s.points[1]
 	if not out:
-		for i in 2:   # arms and boots go round
+		for i in _many():   # arms and boots go round
 			if g.in[i] == 1:
-				var a: float = g.a + i * PI
+				var a: float = g.a + i * TAU / _many()
 				var d := Vector2(cos(a), sin(a))
 				_boot(c, at + d * (r - 14.0), d, Hero.CLOTH[i].darkened(0.35), Hero.TRIM[i])
 				var e := Vector2(cos(a + 0.5), sin(a + 0.5))
@@ -560,21 +654,12 @@ func _giant(c: CanvasItem, folk: Array, jolt: Vector2) -> void:
 				var f := Vector2(cos(a + 1.5), sin(a + 1.5))
 				Kit.limb(c, at + f * (r - 10.0), at + f * (r + 32.0), 9, 8, Color("d9a074"))
 				Kit.disc(c, at + f * (r + 36.0), 11, Hero.TRIM[i])
+	if s.players > 2:
+		_giant_of_many(c, folk, at, r, squash, set_t)
+		return
 	if out and set_t < 30.0:   # still climbing: the ball hides the legs
 		_winner(c, folk, at, r, squash, set_t, win, tie, false)
-	c.draw_set_transform(at, 0.0, Vector2(1.0 + squash, 1.0 - squash))
-	var big := (r + 5.0) * 2.0 / 60.0
-	c.draw_set_transform(at, g.a, Vector2((1.0 + squash) * big, (1.0 - squash) * big))
-	Kit.Art.put(c, "south", "snowball_big", Vector2(0, 30))
-	c.draw_set_transform(at, 0.0, Vector2(1.0 + squash, 1.0 - squash))
-	for i in 12:   # dents, twigs and leaves that it picked up on the way turn with it
-		var a: float = g.a + i * 2.4
-		var m := Vector2(cos(a), sin(a)) * r * (0.25 + 0.58 * Kit.noise(i + 60))
-		if i % 3 == 0:
-			c.draw_line(m, m + Vector2(cos(a * 1.0 + i), sin(a + i)) * 20.0, Color("6b3f30"), 5)
-		else:
-			c.draw_arc(m, 9.0 + 9.0 * Kit.noise(i), a, a + 2.0, 6, DEEP.lightened(0.2), 4)
-	c.draw_set_transform(Vector2.ZERO)
+	_giant_ball(c, at, r, squash, g)
 	if out and set_t >= 30.0:
 		_winner(c, folk, at, r, squash, set_t, win, tie, true)
 	if out and not tie:
@@ -594,6 +679,74 @@ func _giant(c: CanvasItem, folk: Array, jolt: Vector2) -> void:
 		for k in 2:
 			var d := Vector2(-0.8 + 1.6 * k, 0.5 + 0.15 * sin(s.t * 0.3 + k * 2))
 			_boot(c, at + d * r * 0.55, d.normalized(), Hero.CLOTH[k].darkened(0.35), Hero.TRIM[k])
+
+func _giant_ball(c: CanvasItem, at: Vector2, r: float, squash: float, g: Dictionary) -> void:
+	c.draw_set_transform(at, 0.0, Vector2(1.0 + squash, 1.0 - squash))
+	var big := (r + 5.0) * 2.0 / 60.0
+	c.draw_set_transform(at, g.a, Vector2((1.0 + squash) * big, (1.0 - squash) * big))
+	Kit.Art.put(c, "south", "snowball_big", Vector2(0, 30))
+	c.draw_set_transform(at, 0.0, Vector2(1.0 + squash, 1.0 - squash))
+	for i in 12:   # dents, twigs and leaves that it picked up on the way turn with it
+		var a: float = g.a + i * 2.4
+		var m := Vector2(cos(a), sin(a)) * r * (0.25 + 0.58 * Kit.noise(i + 60))
+		if i % 3 == 0:
+			c.draw_line(m, m + Vector2(cos(a * 1.0 + i), sin(a + i)) * 20.0, Color("6b3f30"), 5)
+		else:
+			c.draw_arc(m, 9.0 + 9.0 * Kit.noise(i), a, a + 2.0, 6, DEEP.lightened(0.2), 4)
+	c.draw_set_transform(Vector2.ZERO)
+
+## Three or four: the best ones climb out on top, the faces and the boots of the others stick out below.
+func _giant_of_many(c: CanvasItem, folk: Array, at: Vector2, r: float, squash: float, set_t: float) -> void:
+	if set_t >= 20.0 and set_t < 30.0:
+		_winners(c, folk, at, r, squash, set_t, false)
+	_giant_ball(c, at, r, squash, s.giant)
+	if set_t < 20.0:
+		return
+	if set_t >= 30.0:
+		_winners(c, folk, at, r, squash, set_t, true)
+	var spots := [Vector2(-0.5, 0.12), Vector2(0.46, 0.34), Vector2(-0.16, 0.62)]
+	var n := 0
+	for i in s.players:
+		if i in s.best:
+			continue
+		var pop := Kit.overshoot(Kit.span(set_t, 28 + n * 7, 42 + n * 7))
+		var side := -1.0 if n == 0 else 1.0
+		for k in 2:                          # the boots, on the edge of the ball
+			var a := (0.12 + k * 0.4 + 0.18 * sin(s.t * 0.3 + k * PI + n)) - n * 0.75
+			var d := Vector2(side * cos(a), sin(a) * 0.8)
+			_boot(c, at + d * (r * 0.72 + 22.0 * pop), d, Hero.CLOTH[i].darkened(0.35), Hero.TRIM[i])
+		var spot: Vector2 = spots[n]
+		var face := at + spot * r + Vector2(0, sin(s.t * 0.5 + n * 2) * 2.0)
+		c.draw_colored_polygon(_blob(face, 38.0 * pop + 1.0, 0.0, 420 + n, 12, 0.2), DEEP)
+		Kit.disc(c, face, 26.0 * pop + 1.0, Color("d9a074"))
+		c.draw_line(face + Vector2(-25, -11) * pop, face + Vector2(25, -11) * pop, Hero.CLOTH[i], 10)
+		_laugh(c, face + Vector2(0, 7) * pop, 1.0)
+		_snowball(c, face + Vector2(0, -28) * pop, 15.0 * pop + 1.0, 0.2, 431 + n, 9)
+		n += 1
+
+func _winners(c: CanvasItem, folk: Array, at: Vector2, r: float, squash: float, set_t: float, front: bool) -> void:
+	var up := Kit.overshoot(Kit.span(set_t, 20, 36))
+	var many: int = s.best.size()
+	for n in many:
+		var i: int = s.best[n]
+		var off := (n - (many - 1) * 0.5) * (84.0 if many < 3 else 66.0)
+		var h: Dictionary = folk[i].duplicate()
+		h.st = "cheer"
+		h.t = maxi(int(set_t) - 20, 0) + n * 9
+		h.blink = 0
+		h.z = 0.0
+		h.dir = 1 if off <= 0.0 else -1
+		h.x = at.x + off
+		var top := at.y - r * (1.0 - squash) + absf(off) * absf(off) * 0.0042
+		h.y = top + 190.0 * (1.0 - up) + 26.0
+		if front:
+			Kit.shadow(c, Vector2(h.x, top + 16.0), 70)
+		Hero.draw(c, h, s.t)
+		if front:
+			for q in 7:
+				var a := PI * 1.15 + PI * 0.7 * q / 6.0
+				var m := Vector2(h.x, top + 2.0) + Vector2(cos(a) * 44.0, sin(a) * 14.0 + 20.0)
+				_snowball(c, m, 12.0 + 4.0 * Kit.noise(q + 70), 0.5 * q, 500 + q * 13, 8)
 
 ## The winner climbing out of the top of the giant ball, arms up; when equal, both do.
 func _winner(c: CanvasItem, folk: Array, at: Vector2, r: float, squash: float, set_t: float, win: int, tie: bool, front: bool) -> void:
@@ -664,8 +817,8 @@ func make_sounds() -> Dictionary:
 		"avalanche": Synth.mix([Synth.hiss(3.2, 0.7, 0.93), Synth.tone(38, 70, 3.0, 0.4, "triangle", 0.4)]),
 		"gulp": Synth.mix([Synth.tone(140, 420, 0.14, 0.5), Synth.hiss(0.3, 0.5, 0.6)]),
 	}
-	for i in 2:   # a laugh is a row of short falling notes
-		var hz := 520.0 if i == 0 else 400.0
+	for i in 4:   # a laugh is a row of short falling notes
+		var hz: float = [520.0, 400.0, 610.0, 460.0][i]
 		var ha := Synth.tone(hz, hz * 0.7, 0.08, 0.25, "triangle")
 		for k in 4:
 			ha = Synth.after(ha, Synth.tone(hz * (1.12 - k * 0.07), hz * (0.75 - k * 0.04), 0.09, 0.25, "triangle"), 0.11 * (k + 1))

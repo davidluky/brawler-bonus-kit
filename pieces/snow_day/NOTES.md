@@ -96,3 +96,21 @@ drawn planks with snow on each, and a bot that sometimes charges a full ball on 
   tada when the giant ball settles (tick 1530); before, with a freeze long enough to cover the event they failed in 8 of 8,
   with the freeze of a blow (4 ticks) in 3 of 8. The stage now lasts 30.2 s with one player and 30.5 s with two in `check`.
   Measured with a probe kept outside the repository.
+
+## Three and four
+
+**Three: everybody against everybody**, with a third cover (a second snowman) in the middle at the back. **Four: two against two**, one
+half of the park for each pair, one cover for each half; both friends get every point. Rings in the snow say who belongs together:
+yellow and red. A ball never hurts your own friend.
+
+- **Nobody is hit by two at once.** Whoever has just been hit laughs for a second and cannot be hit in that time, as with two.
+- **The end.** The best ones climb out of the giant ball (two friends, or several after a tie), and the laughing faces and the boots of all
+  the others stick out of it, each with the band of his colour.
+- **Length.** With four every hit stops the picture for 3 ticks only, so it stays at 31.5 s at most (24 games).
+- **Fair.** Places turn with each game; two fighters on the same point slide apart. **Wins by place**, games of the bot, a tie counts for
+  all. In `check` (24 games): three 10, 10, 8; four 13, 13, 12, 12. In 80 others: three 29, 30, 29; four 39, 44, 43, 38.
+- **One and two did not change.** `check` before and after: 30.5 s and 30.3 s, bot 17, standing still 0. Twelve games each with one and with
+  two, bots and random buttons, compared tick by tick with the old piece (places, chance, points, sounds): identical.
+
+Weak points: with four, two friends who are both white from snow stand close and their HA HA overlap. The two snowmen with three look the
+same; a drawing of a small snow wall would be better there. The bots were watched on film; nobody has played it by hand.
