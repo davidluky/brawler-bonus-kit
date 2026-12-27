@@ -126,5 +126,5 @@ static func front(c: CanvasItem, at: Vector2, p: Dictionary, slot: int, mood: St
 		var elbow := Kit.joint(top, hand, 34, 34, k)
 		Kit.limb(c, top, elbow, 10, 9, SKIN)
 		Kit.limb(c, elbow, hand, 9, 8, SKIN)
-		Kit.disc(c, hand, 13, Color("fff1d6") if slot == 0 else Color("5fd0ff"))    # gloves
+		Kit.disc(c, hand, 13, Color("fff1d6") if slot == 0 else Color("5fd0ff") if slot == 1 else Hero.TRIM[slot].lightened(0.15))    # gloves
 	c.draw_set_transform(Vector2.ZERO)

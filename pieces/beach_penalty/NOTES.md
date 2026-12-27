@@ -116,3 +116,24 @@ Checked in 60 games of two automatic players: 204 goals, 225 saves, 51 misses. B
 Tried and thrown away: a straight path of the ball. From the new spot it crossed the belly of the keeper without touching him, so it now swings wide first and passes low.
 
 Still weak: the body of the kicker gives only a small hint of the side. The net adds some lines behind the keeper.
+
+## Three and four
+
+**Three: 6 kicks. Four: 8 kicks.** Everybody kicks twice and keeps twice, and the last kick of each one is with the golden ball. Whoever
+has kicked goes to the goal, the keeper runs to the end of the line at the left, and the next one is already on his way to the ball.
+In the line any button is a cheer, only for fun.
+
+- **Whose turn is it?** An arrow in his colour over the kicker and the keeper at the start of each kick, and over everybody at the very
+  beginning. Each one has gloves in his own colour.
+- **The end.** The winner keeps the ball in the air with his head. The slipper comes home to each of the others, and all the slippers after it.
+- **Fair.** The first to kick is another one in each game. **Wins by place**, games of the bot, a tie counts for all: three 9, 13, 9 in
+  `check` and 39, 32, 26 in 80 others; four 7, 10, 10, 5 in `check` and 29, 29, 24, 18 in 80 others.
+- **Length.** 22 s with three, 29.3 s with four. The longest wait in the line, with four, is two kicks, about 6 s.
+- **One and two did not change.** Twelve games each with one and with two, compared tick by tick with the piece of the second pass:
+  identical.
+
+This branch stands on `piece/beach_penalty-second-pass` (the net and the poles). If that one is merged first, only the part for three and
+four is left here.
+
+Weak points: at the left edge the line of two is close together, and the last one is half behind the next. With four the heaps of slippers
+touch. With so few kicks a tie for the first place is common. Watched on film, not played by hand.
