@@ -149,21 +149,47 @@ func _bough(c: CanvasItem, k: int) -> void:
 	for j in 3:
 		Kit.limb(c, arm[j], arm[j + 1], 8.0 - 2.0 * j, 6.0 - 2.0 * j, bark, 2.5)
 	for j in 3:
-		var at: Vector2 = arm[j + 1] + Vector2(0, -2 + 3 * j)
-		var spikes := 9 if light else 19
-		var fan := PackedVector2Array()
-		for q in spikes:
-			var a := PI * (-0.12 + 1.24 * q / (spikes - 1.0))
-			var long := (27.0 if q % 2 == 0 else 15.0) + 5.0 * Kit.noise(k * 40 + j * 9 + q)
-			fan.append(at + Vector2(cos(a) * long * 1.45, sin(a) * long + shake * 0.3))
-		fan.append(at + Vector2(-34, -12))
-		fan.append(at + Vector2(34, -12))
-		Kit.shape(c, fan, Color("1f5a48") if j != 1 else Color("27705a"), 2.5)
-		if not light:
-			for q in range(1, spikes, 2):
-				c.draw_line(at, at.lerp(fan[q - 1], 0.8), Color("56a07c"), 1.6)
+		var side := way if j == 2 else 0.0
+		_tuft(c, arm[j + 1] + Vector2(0, -3 + 3 * j), [31.0, 36.0, 33.0][j], side, k * 40 + j * 9, shake)
 	var hang: Vector2 = arm[2] + Vector2(-way * 28, 14)
 	_cone(c, hang, 11.0, sway * 0.02)
+
+## One crown of needles, like those of the painted araucarias: a dark mass, then stiff needles from the middle outwards,
+## in shade below, olive in the middle, lit by the sun on top.
+func _tuft(c: CanvasItem, at: Vector2, size: float, side: float, n: int, shake: float) -> void:
+	if at.y < -size:
+		return
+	var many := 20 if light else 32
+	var tips := PackedVector2Array()
+	var spikes := PackedVector2Array()
+	for q in many:
+		var a := TAU * q / many
+		var up := -sin(a)
+		var long := size * (0.86 + 0.24 * Kit.noise(n + q)) * (1.0 + 0.12 * up)
+		var tip := Vector2(cos(a) * long * 1.4 + side * size * 0.25, sin(a) * long * (0.78 if up > 0.0 else 0.62) + shake * 0.25 * (1.0 - up))
+		tips.append(tip)
+		spikes.append(at + tip * 0.5)
+		spikes.append(at + tip)
+	c.draw_multiline(spikes, Kit.INK, 8.0)
+	c.draw_multiline(spikes, Color("17382f"), 4.5)
+	c.draw_set_transform(at + Vector2(side * size * 0.2, 0), 0.0, Vector2(1.45, 0.72))
+	c.draw_circle(Vector2.ZERO, size * 0.8, Color("17382f"))
+	c.draw_set_transform(Vector2.ZERO)
+	var tones := [Color("245543"), Color("4d7a35"), Color("7c8f38"), Color("aeac4a")]
+	var rows: Array[PackedVector2Array] = [PackedVector2Array(), PackedVector2Array(), PackedVector2Array(), PackedVector2Array()]
+	var root := at + Vector2(side * size * 0.1, size * 0.1)
+	for ring in 2:
+		for q in many:
+			var tip: Vector2 = tips[q]
+			var grain := Kit.noise(n + q * 7 + ring)
+			var to := at + (tip if ring == 0 else tip.lerp(tips[(q + 1) % many], 0.5) * 0.62) * (0.92 + 0.1 * grain)
+			var up := (at.y - to.y) / size + 0.25 * grain - 0.12 - side * tip.x / size * 0.07
+			var tone := 0 if up < -0.08 else 1 if up < 0.22 else 2 if up < 0.52 else 3
+			rows[tone].append(root.lerp(to, 0.45 - 0.2 * ring))
+			rows[tone].append(to)
+	for tone in 4:
+		if rows[tone].size() > 1:
+			c.draw_multiline(rows[tone], tones[tone], 2.2)
 
 func _cone(c: CanvasItem, at: Vector2, r: float, turn: float) -> void:
 	c.draw_set_transform(at, turn, Vector2.ONE)
