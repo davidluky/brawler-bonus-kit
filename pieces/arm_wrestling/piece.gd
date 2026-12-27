@@ -29,7 +29,7 @@ const GULL := 0.68   # 68 x 52 drawing, the size of the old gull
 const BARREL_WIDE := 1.55   # the drawing is 68 px wide; the old barrel was about 105
 
 func info() -> Dictionary:
-	return {"kind": "bonus", "title": "Arm wrestling", "city": "santos", "seconds": 28}
+	return {"kind": "bonus", "title": "Arm wrestling", "city": "santos", "seconds": 28, "players": 4}
 
 func start() -> void:
 	s.phase = "ready"
@@ -54,6 +54,32 @@ func start() -> void:
 	s.men = []
 	for i in 2:
 		s.men.append({"wind": 1.0, "st": "breathe", "t": 0, "power": 0.0, "last": 0, "fwd": 0.0, "drop": 0.0, "flip": 0.0, "sit": 0.0, "flex": 0.0})
+
+	s.luck = 0
+	s.who = [0, 1]         # who wrestles, left and right
+	s.crowd = []           # three and four: everybody's place behind the barrel, for when he waits
+	s.won = []             # who won each round
+	s.best = []
+	if s.players > 2:
+		s.luck = rand_int(0, 9999)
+		s.wins = []
+		for i in s.players:
+			s.wins.append(0)
+			var side := -1 if i == _place(2) else 1
+			s.crowd.append({"x": side * 190.0, "side": side, "back": 1.0, "t": 99, "flex": 0.0, "last": 0, "walk": 0.0})
+		s.who = _pair()
+
+func _place(n: int) -> int:
+	return (n + int(s.luck)) % int(s.players)
+
+## Three: each round another pair, everybody wrestles twice. Four: two first rounds, then their winners.
+func _pair() -> Array:
+	if s.players == 3:
+		return [[_place(0), _place(1)], [_place(2), _place(1)], [_place(2), _place(0)]][s.round]
+	return [[_place(0), _place(1)], [_place(2), _place(3)], s.won][s.round].duplicate()
+
+func _ready() -> int:
+	return READY if s.players < 3 else 76
 
 func points(i: int) -> int:
 	if i == 1 and s.players == 1:
@@ -85,10 +111,13 @@ func tick(inputs: Array) -> void:
 			b.va *= 0.5
 	var keys := [int(inputs[0]), 0]
 	keys[1] = int(inputs[1]) if s.players > 1 else _rival()
+	if s.players > 2:
+		keys = [int(inputs[s.who[0]]), int(inputs[s.who[1]])]
+		_crowd(inputs)
 	match s.phase:
 		"ready":
 			s.lean = lerpf(s.lean, 0.0, 0.12)
-			if s.pt == READY:
+			if s.pt == _ready():
 				play("bell")
 				_phase("fight")
 		"fight":
@@ -103,12 +132,78 @@ func tick(inputs: Array) -> void:
 					play("cheer")
 				else:
 					_phase("ready")
+					if s.players > 2:
+						_next_pair()
 		"end":
 			if s.pt % 44 == 10:
 				play("star")
 	for i in 2:
 		s.men[i].last = keys[i]
 		_body(i)
+
+## The new pair comes to the barrel; whoever leaves walks back behind it.
+func _next_pair() -> void:
+	var old: Array = s.who
+	s.who = _pair()
+	if s.who[0] == old[1] or s.who[1] == old[0]:       # who stays, stays on his side
+		s.who.reverse()
+	for i in 2:
+		var p: int = old[i]
+		s.men[i].come = 0.0
+		s.men[i].flex = 0.0
+		if not p in s.who:
+			s.crowd[p].side = -1 if i == 0 else 1
+			s.crowd[p].x = -96.0 if i == 0 else 96.0
+			s.crowd[p].back = 0.0
+			s.crowd[p].flex = 1.0 if s.won[-1] == p else 0.0
+	for i in 2:
+		if not s.who[i] in old:
+			s.men[i].come = 1.0
+			s.men[i].from = s.crowd[s.who[i]].x
+
+## Whoever waits is not idle: left and right choose a side, any other button is a shout, and a shout gives that wrestler a breath.
+func _crowd(inputs: Array) -> void:
+	for p in s.players:
+		var w: Dictionary = s.crowd[p]
+		var press: int = int(inputs[p]) & ~int(w.last)
+		w.last = int(inputs[p])
+		w.t += 1
+		if p in s.who:
+			continue
+		var over: bool = s.phase == "end"
+		if not over and s.phase != "slam":
+			if press & Kit.LEFT:
+				w.side = -1
+			if press & Kit.RIGHT:
+				w.side = 1
+		if press & (Kit.PUNCH | Kit.KICK | Kit.JUMP | Kit.GUARD) != 0 and w.t > 46 and not over:
+			w.t = 0
+			play("shout")
+			if s.phase == "fight":
+				var m: Dictionary = s.men[0 if w.side < 0 else 1]
+				if m.st == "gasp":
+					m.t += 8
+				m.wind = minf(m.wind + 0.05, 1.0)
+		var spot: float = w.side * (190.0 + 62.0 * _before(p))
+		var back := 1.0
+		if over and p in s.best:        # the best one was not in the last round: he comes to the middle, where the barrel was
+			spot = 0.0
+			back = 0.0
+		var way: float = clampf(spot - w.x, -4.5, 4.5)
+		w.x += way
+		w.walk = (w.walk + absf(way) * 0.05) if absf(way) > 0.3 else 0.0
+		w.back = move_toward(w.back, back, 0.03)
+		var cheer: bool = over and p in s.best or s.phase == "slam" and s.pt > 10 and s.pt < 70 and (0 if w.side < 0 else 1) != s.loser or w.t < 26
+		w.flex = move_toward(w.flex, 1.0 if cheer else 0.0, 0.09)
+	for m in s.men:
+		m.come = move_toward(m.get("come", 0.0), 0.0, 1.0 / 44.0)
+
+func _before(p: int) -> int:
+	var n := 0
+	for q in p:
+		if not q in s.who and s.crowd[q].side == s.crowd[p].side:
+			n += 1
+	return n
 
 func _phase(to: String) -> void:
 	s.phase = to
@@ -124,7 +219,7 @@ func _phase(to: String) -> void:
 			m.st = "breathe"
 
 func _fight(keys: Array) -> void:
-	var tired: float = maxf(s.pt - TIRED, 0.0)
+	var tired: float = maxf(s.pt - (TIRED if s.players < 3 else 235), 0.0)
 	for i in 2:
 		var m: Dictionary = s.men[i]
 		m.t += 1
@@ -203,28 +298,50 @@ func _to(m: Dictionary, state: String) -> void:
 	m.st = state
 	m.t = 0
 
+func _slam_of_many(side: int, prize: int) -> void:
+	var p: int = s.who[side]
+	s.won.append(p)
+	s.wins[p] += 1
+	for q in s.players:
+		if q != p and s.wins[q] == 2:       # as with two: the last prize never passes who has won two rounds
+			prize = mini(prize, s.score[q] - s.score[p] - 100)
+	s.score[p] += prize
+	s.pops[-1].points = prize
+	for q in s.players:                     # who shouted on the right side
+		if not q in s.who and s.crowd[q].side == (-1 if side == 0 else 1):
+			s.score[q] += 100
+	if s.round == 3:
+		for q in s.players:
+			if s.score[q] == s.score.max():
+				s.best.append(q)
+
 func _slam(winner: int) -> void:
 	s.lean = 1.0 if winner == 0 else -1.0
 	s.vel = 0.0
 	s.loser = 1 - winner
 	s.round += 1
-	s.wins[winner] += 1
+	if s.players < 3:
+		s.wins[winner] += 1
 	s.cracks += 1
 	var prize: int = 800 if s.round == 3 else 500
 	if s.edge[winner]:
 		prize += 300
 		play("coin")
-	if s.wins[winner] == 1 and s.wins[1 - winner] == 2:   # the match is already lost: he stays 100 behind the champion
+	if s.players > 2:
+		pass
+	elif s.wins[winner] == 1 and s.wins[1 - winner] == 2:   # the match is already lost: he stays 100 behind the champion
 		prize = mini(prize, points(1 - winner) - points(winner) - 100)
 	if winner == 1 and s.players == 1:
 		s.rival += prize
-	else:
+	elif s.players < 3:
 		s.score[winner] += prize
 	s.hold = 6 if s.round < 3 else 10
 	s.shake = 12.0 if s.round < 3 else 20.0
 	s.flash = 9 if s.round < 3 else 22
 	s.gull = 0
 	s.pops.append({"x": s.lean * 78.0, "t": 0, "points": prize, "back": s.edge[winner]})
+	if s.players > 2:
+		_slam_of_many(winner, prize)
 	play("slam")
 	_phase("slam")
 	if s.round == 3:
@@ -266,8 +383,10 @@ func _body(i: int) -> void:
 		flex = 1.0 if i != s.loser and s.pt > 16 else 0.0
 		if flip > 0.0:
 			m.flip = Kit.overshoot(Kit.span(s.pt, 0, 34))
+			if s.players > 2 and s.round < 3:      # he is back on his feet in time to leave
+				m.flip *= 1.0 - Kit.ease_io(Kit.span(s.pt, 60, 88))
 	elif s.phase == "end":
-		sit = 1.0 if i != champion() else 0.0
+		sit = 1.0 if (i != champion() if s.players < 3 else not s.who[i] in s.best) else 0.0
 		flex = 1.0 - sit
 	if flip == 0.0:
 		m.flip = maxf(m.flip - 0.032, 0.0)
@@ -302,7 +421,19 @@ func _rival() -> int:
 		return 0
 	return s.ai.do
 
+func _bot_of_many(p: int) -> int:
+	var luck := Kit.noise(int(s.t / 9) * 2 + p * 531 + s.round * 77 + int(s.luck))
+	if not p in s.who:       # he takes a side at the start of a round, and shouts
+		if s.phase == "ready" and s.pt == 50 + p * 3:
+			return Kit.LEFT if Kit.noise(int(s.luck) + p * 17 + s.round * 5) < 0.5 else Kit.RIGHT
+		return Kit.PUNCH if s.phase == "fight" and s.t % 9 == p and luck < 0.25 else 0
+	if s.phase != "fight" or s.t % 9 == 0:
+		return 0
+	return _choose(0 if s.who[0] == p else 1, luck)
+
 func bot(p: int) -> int:
+	if s.players > 2:
+		return _bot_of_many(p)
 	if s.phase != "fight" or s.t % 9 == 0:
 		return 0
 	return _choose(p, Kit.noise(int(s.t / 9) * 2 + p * 531 + s.round * 77))
@@ -320,21 +451,36 @@ func draw(c: CanvasItem) -> void:
 		var d := 1.0 if i == 0 else -1.0
 		c.draw_circle(Vector2(-d * 92, 0), 58, Color(0.08, 0.03, 0.12, 0.42))
 	c.draw_circle(Vector2(0, 0), 62, Color(0.08, 0.03, 0.12, 0.5))
+	for p in s.players if s.players > 2 else 0:
+		if not p in s.who and s.crowd[p].back > 0.4:
+			_watcher(c, p, base)
 	var broken: bool = s.round == 3
+	var men := [_pose(0), _pose(1)]
+	c.draw_set_transform(base, 0.0, Vector2(ZOOM, ZOOM))
+	for i in 2:            # who is still coming walks behind the barrel
+		if s.men[i].get("come", 0.0) > 0.45:
+			_legs_and_trunk(c, i, men[i])
+			_face(c, i, men[i])
+			_arm(c, i, men[i])
 	if not broken or s.hold > 0:
 		c.draw_set_transform(base, s.tilt, Vector2(ZOOM, ZOOM))
 		_barrel(c, base)
 	c.draw_set_transform(base, 0.0, Vector2(ZOOM, ZOOM))
-	var men := [_pose(0), _pose(1)]
 	var order := [0, 1]
 	if s.men[0].flip > 0.05 or s.men[0].sit > 0.0:
 		order = [1, 0]
+	order = order.filter(func(n): return s.men[n].get("come", 0.0) <= 0.45)
 	for i in order:
 		_legs_and_trunk(c, i, men[i])
 	for i in order:
 		_face(c, i, men[i])
 	for i in order:
 		_arm(c, i, men[i])
+	for p in s.players if s.players > 2 else 0:
+		if not p in s.who and s.crowd[p].back <= 0.4:
+			_watcher(c, p, base)
+	if s.players > 2:
+		_signs(c, men)
 	var fist := _fist()
 	if s.phase == "fight" and s.sparks < 18:
 		Kit.burst(c, fist, s.sparks, 24, Color("ffe36b"), 3)
@@ -347,6 +493,51 @@ func draw(c: CanvasItem) -> void:
 	c.draw_set_transform(Vector2.ZERO)
 	if s.flash > 5 and s.hold > 0:
 		c.draw_circle(base + Vector2(s.lean * 78, -TOP) * ZOOM, 46, Color(1, 1, 0.94, 0.75))
+
+## Somebody standing: x, how far back (0 to 1), arms up (0 to 1), steps.
+func _stand(x: float, back: float, flex: float, walk: float, d: float) -> Dictionary:
+	var at := Vector2(x, -34.0 * back - 9.0 * absf(sin(s.t * 0.2)) * flex)
+	var step := sin(walk * 3.0) * 20.0
+	var ground := Vector2(x, -34.0 * back)
+	var breath := sin(s.t * 0.07 + x) * 1.5
+	return {"hip": at + Vector2(0, -82), "chest": at + Vector2(d * 3, -128 + breath), "head": at + Vector2(d * 8, -164 + breath),
+		"foot_a": ground + Vector2(d * 12 + step, -6 - maxf(0.0, cos(walk * 3.0)) * absf(step) * 0.3), "foot_b": ground + Vector2(-d * 14 - step, -6),
+		"hand2": at + Vector2(-d * 26, -84).lerp(Vector2(-d * 30, -186), flex), "elbow": at + Vector2(d * 26, -104).lerp(Vector2(d * 34, -146), flex),
+		"hand": at + Vector2(d * 24, -78).lerp(Vector2(d * 30, -188), flex)}
+
+func _watcher(c: CanvasItem, p: int, base: Vector2) -> void:
+	var w: Dictionary = s.crowd[p]
+	var d := 1.0 if w.x < -1.0 or w.side < 0 and w.x < 60.0 else -1.0
+	var i := 0 if d > 0.0 else 1
+	c.draw_set_transform(base + Vector2(w.x, -34.0 * w.back) * ZOOM, 0.0, Vector2(ZOOM, ZOOM * 0.22))
+	c.draw_circle(Vector2.ZERO, 40, Color(0.08, 0.03, 0.12, 0.42))
+	c.draw_set_transform(base, 0.0, Vector2(ZOOM, ZOOM))
+	var pose := _stand(w.x, w.back, w.flex, w.walk, d)
+	pose.who = p
+	pose.m = {"flip": 0.0, "sit": 0.0, "flex": w.flex, "wind": 1.0, "st": "watch", "t": 0, "fwd": 0.0}
+	_legs_and_trunk(c, i, pose)
+	_face(c, i, pose)
+	_arm(c, i, pose)
+	if w.t < 26 and s.phase != "end":       # the shout flies to the wrestler
+		var mouth: Vector2 = pose.head + Vector2(d * 22, 8)
+		for k in 3:
+			var u := Kit.span(w.t, k * 4, k * 4 + 16)
+			if u > 0.0 and u < 1.0:
+				c.draw_arc(mouth, 10.0 + 34.0 * u, (0.0 if d > 0.0 else PI) - 0.6, (0.0 if d > 0.0 else PI) + 0.6, 8, Color(Kit.INK, 1.0 - u), 8)
+				c.draw_arc(mouth, 10.0 + 34.0 * u, (0.0 if d > 0.0 else PI) - 0.6, (0.0 if d > 0.0 else PI) + 0.6, 8, Color(Color.WHITE, 1.0 - u), 4)
+
+## An arrow in his colour over each head before a round, and stars over the best at the end.
+func _signs(c: CanvasItem, men: Array) -> void:
+	for p in s.players:
+		var side: int = s.who.find(p)
+		var head: Vector2 = men[side].head if side >= 0 else Vector2(s.crowd[p].x, -34.0 * s.crowd[p].back - 164.0)
+		if s.phase == "ready" or s.phase == "fight" and s.pt < 24 and s.round == 0:
+			var tip := head + Vector2(0, -34 - 5.0 * absf(sin(s.t * 0.12)))
+			Kit.shape(c, PackedVector2Array([tip, tip + Vector2(-11, -17), tip + Vector2(11, -17)]), Hero.CLOTH[p])
+		elif s.phase == "end" and p in s.best and s.pt > 30:
+			for k in 3:
+				var a: float = s.t * 0.05 + TAU * k / 3.0
+				_star(c, head + Vector2(cos(a) * 58, -42 + sin(a) * 12), 11.0)
 
 func _fist() -> Vector2:
 	var a: float = s.lean * 1.36
@@ -376,7 +567,7 @@ func _pose(i: int) -> Dictionary:
 		p.elbow += Vector2(d * 34, -13) * absf(s.lean)
 	var loose := maxf(m.flex, maxf(m.sit, Kit.span(m.flip, 0.25, 0.6)))
 	if s.phase == "ready":
-		loose = maxf(loose, 1.0 - Kit.ease_io(Kit.span(s.pt, 12, 40)))
+		loose = maxf(loose, 1.0 - Kit.ease_io(Kit.span(s.pt, _ready() - 36, _ready() - 8)))
 	if m.flex > 0.0:
 		var hop: float = absf(sin(s.pt * 0.12)) * 9.0 * m.flex if s.phase == "end" else 0.0
 		for key in ["hip", "chest", "head"]:
@@ -409,6 +600,12 @@ func _pose(i: int) -> Dictionary:
 		for key in seat:
 			var q: Vector2 = seat[key]
 			p[key] = p[key].lerp(Vector2(q.x * d, q.y), k)
+	var come: float = m.get("come", 0.0)
+	if come > 0.0:           # on the way from behind to the barrel
+		var from := _stand(m.from + (-d * 96.0 - m.from) * (1.0 - come), come, 0.0, (1.0 - come) * 6.0, d)
+		var k := Kit.ease_io(Kit.span(come, 0.0, 0.5))
+		for key in from:
+			p[key] = p[key].lerp(from[key], k)
 	return p
 
 func _heat(m: Dictionary) -> Color:
@@ -418,11 +615,12 @@ func _heat(m: Dictionary) -> Color:
 	return SPENT if m.st == "gasp" else col
 
 func _legs_and_trunk(c: CanvasItem, i: int, p: Dictionary) -> void:
-	var m: Dictionary = s.men[i]
+	var m: Dictionary = p.get("m", s.men[i])
+	var who: int = p.get("who", s.who[i])
 	var d := 1.0 if i == 0 else -1.0
 	var up := -1.0 if m.flip > 0.5 else 1.0
-	var cloth: Color = Hero.CLOTH[i]
-	var trim: Color = Hero.TRIM[i]
+	var cloth: Color = Hero.CLOTH[who]
+	var trim: Color = Hero.TRIM[who]
 	var dark := cloth.darkened(0.4)
 	var hip: Vector2 = p.hip
 	var chest: Vector2 = p.chest
@@ -449,11 +647,12 @@ func _legs_and_trunk(c: CanvasItem, i: int, p: Dictionary) -> void:
 	c.draw_line(hip - across * 16, hip + across * 16, Kit.INK, 7)
 
 func _face(c: CanvasItem, i: int, p: Dictionary) -> void:
-	var m: Dictionary = s.men[i]
+	var m: Dictionary = p.get("m", s.men[i])
+	var who: int = p.get("who", s.who[i])
 	var d := 1.0 if i == 0 else -1.0
 	var head: Vector2 = p.head
 	var chest: Vector2 = p.chest
-	var trim: Color = Hero.TRIM[i]
+	var trim: Color = Hero.TRIM[who]
 	var skin := SKIN.lerp(_heat(m), 0.6)
 	var tilt: float = -d * 3.05 * m.flip * (1.0 - m.sit)
 	Kit.limb(c, chest.lerp(head, 0.35), head, 9, 9, skin.darkened(0.12))
@@ -472,7 +671,7 @@ func _face(c: CanvasItem, i: int, p: Dictionary) -> void:
 		cap.append(head + x * cos(a) * 22 + y * (sin(a) * 22 - 5))
 	Kit.shape(c, cap, trim, 2.5)
 	var st: String = m.st if s.phase == "fight" else "breathe"
-	if s.phase == "slam" and i == s.loser or m.sit > 0.0:
+	if s.phase == "slam" and i == s.loser and not p.has("m") or m.sit > 0.0:
 		st = "dizzy"
 	elif m.flex > 0.0:
 		st = "proud"
@@ -550,7 +749,8 @@ func _star(c: CanvasItem, at: Vector2, r: float) -> void:
 	Kit.shape(c, pts, Color("ffe36b"), 2.0)
 
 func _arm(c: CanvasItem, i: int, p: Dictionary) -> void:
-	var m: Dictionary = s.men[i]
+	var m: Dictionary = p.get("m", s.men[i])
+	var who: int = p.get("who", s.who[i])
 	var d := 1.0 if i == 0 else -1.0
 	var up := -1.0 if m.flip > 0.5 and m.sit < 0.5 else 1.0
 	var col := _heat(m)
@@ -565,7 +765,7 @@ func _arm(c: CanvasItem, i: int, p: Dictionary) -> void:
 	Kit.limb(c, elbow, hand, 12 + tense * 0.4, 9, col)
 	if tense > 2.0 and m.flex == 0.0:   # veins
 		c.draw_polyline(PackedVector2Array([elbow.lerp(hand, 0.15), elbow.lerp(hand, 0.4) + Vector2(4, 0), elbow.lerp(hand, 0.6) + Vector2(-3, 0), elbow.lerp(hand, 0.8)]), col.darkened(0.4), 2)
-	var trim: Color = Hero.TRIM[i]
+	var trim: Color = Hero.TRIM[who]
 	Kit.limb(c, elbow.lerp(hand, 0.7), elbow.lerp(hand, 0.78), 11, 11, trim, 2.0)
 	Kit.disc(c, hand, 12, col)
 	for k in 3:
@@ -581,7 +781,11 @@ func _barrel(c: CanvasItem, base: Vector2) -> void:
 	for k in mini(hurt, 9):   # it opens a little more with the fight
 		var a := Vector2(-34 + 68 * Kit.noise(k * 7 + 2), -TOP + 6 + 30 * Kit.noise(k * 5 + 1))
 		c.draw_polyline(PackedVector2Array([a, a + Vector2(-5, 9), a + Vector2(3, 17), a + Vector2(-3, 29)]), Kit.INK, 3.5)
-	for i in 2:   # chalk marks: the rounds won
+	for k in s.won.size():      # three and four: one mark for each round, in the colour of who won it
+		var x: float = -10.0 + k * 10.0
+		c.draw_line(Vector2(x, -44), Vector2(x + 3, -26), Kit.INK, 7)
+		c.draw_line(Vector2(x, -44), Vector2(x + 3, -26), Hero.CLOTH[s.won[k]].lightened(0.35), 4)
+	for i in 2 if s.players < 3 else 0:   # chalk marks: the rounds won
 		for k in int(s.wins[i]):
 			var x := (-30.0 + k * 9.0) if i == 0 else (30.0 - k * 9.0)
 			c.draw_line(Vector2(x, -44), Vector2(x + 3, -26), Kit.INK, 7)
@@ -635,6 +839,7 @@ func make_sounds() -> Dictionary:
 		"breath": Synth.hiss(0.34, 0.16, 0.35),
 		"gasp": Synth.mix([Synth.tone(520, 210, 0.45, 0.2, "triangle", 0.03), Synth.hiss(0.5, 0.22, 0.2)]),
 		"slam": Synth.mix([Synth.tone(150, 38, 0.4, 0.8), Synth.hiss(0.1, 0.6, 0.3), Synth.after(Synth.hiss(0.02, 0.1, 0.1), Synth.hiss(0.12, 0.35, 0.05), 0.07)]),
+		"shout": Synth.mix([Synth.tone(300, 420, 0.1, 0.22, "saw", 0.04), Synth.after(Synth.tone(300, 420, 0.08, 0.05, "saw"), Synth.tone(430, 330, 0.16, 0.22, "saw", 0.05), 0.1)]),
 		"thud": Synth.mix([Synth.tone(95, 42, 0.22, 0.6), Synth.tone(300, 620, 0.25, 0.12)]),
 		"crash": Synth.after(Synth.mix([Synth.hiss(0.6, 0.6, 0.4), Synth.tone(70, 30, 0.9, 0.6)]), Synth.hiss(1.2, 0.4, 0.94), 0.2),
 		"coin": Synth.after(Synth.tone(784, 784, 0.12, 0.22, "square"), Synth.tone(1175, 1175, 0.4, 0.22, "square"), 0.09),
