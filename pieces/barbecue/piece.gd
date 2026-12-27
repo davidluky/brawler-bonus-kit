@@ -58,7 +58,7 @@ func start() -> void:
 	s.slots = [[], []]
 	for side in 2:
 		for i in 4:
-			s.slots[side].append({"on": false, "wait": 24 + i * 66 + side * 11, "kind": 0, "a": 0.0, "b": 0.0, "down": 0,
+			s.slots[side].append({"on": false, "wait": 8 + i * 34 + side * 5, "kind": 0, "a": 0.0, "b": 0.0, "down": 0,
 				"turn": 0, "high": false, "lift": 0.0, "ready": false, "z": 0.0, "vz": 0.0, "squash": 0.0, "flash": 0,
 				"warn": 0, "flare": 0, "grain": 0})
 	s.fat = [0.2, 0.0]   # fat gathered in the coals of each grill: when it is full, the fire jumps under one skewer
@@ -68,8 +68,10 @@ func start() -> void:
 	s.shine = []
 	s.eat = [0, 0]
 	s.rival = 0
+	s.after = 0
 	s.win = -2       # -2 not yet, -1 a draw, 0 or 1 the side that won
 	s.hold = 0
+	s.bump = [0, 0]  # a plate that has just been hit by a skewer
 	s.heroes[0].x = CENTRE[0]
 	s.heroes[0].y = COOK_Y
 	if s.players > 1:
@@ -103,6 +105,7 @@ func tick(inputs: Array) -> void:
 		s.hold -= 1
 		return
 	for side in 2:
+		s.bump[side] = maxi(int(s.bump[side]) - 1, 0)
 		var h: Dictionary = _cook(side)
 		var input := 0
 		if s.t < PLAY:
@@ -128,6 +131,17 @@ func tick(inputs: Array) -> void:
 		_final()
 	if s.t == PLAY:
 		play("bell")
+	if s.win >= -1:
+		s.after += 1
+		if s.after % 44 == 2:                # the fire of the winner jumps for joy
+			for side in 2:
+				for sl in s.slots[side]:
+					if s.win == side or s.win == -1:
+						sl.flare = FLARE
+			play("flare")
+		if s.after == 26 and s.win >= 0:                    # and the last black one goes where it belongs
+			s.fly.append({"side": s.win, "kind": 0, "a": 1.6, "b": 1.6, "q": -1, "grain": 7, "t": 0, "dur": 40, "x0": _cook(s.win).x, "y0": SK_Y, "spin": 0.2})
+			play("whoosh")
 
 func _picked(side: int, h: Dictionary) -> int:
 	var best := 0
@@ -154,8 +168,9 @@ func _act(side: int, h: Dictionary) -> void:
 func _arrive(sl: Dictionary) -> void:
 	sl.on = true
 	sl.kind = rand_int(0, 2)
-	sl.a = 0.0
-	sl.b = 0.0
+	# the first four are half done when they come: something to do after two seconds, points after four
+	sl.a = 0.0 if s.t > 160 else 0.45 - 0.002 * int(s.t)
+	sl.b = 0.0 if s.t > 160 else 0.4 - 0.002 * int(s.t)
 	sl.down = 0
 	sl.turn = 0
 	sl.high = false
@@ -287,8 +302,8 @@ func _land(f: Dictionary) -> void:
 	var side: int = f.side
 	if f.q < 0:   # the burnt one goes to the other cook, who eats it
 		var other := 1 - side
-		if s.t < PLAY:
-			s.eat[other] = EAT
+		s.eat[other] = EAT if s.t < PLAY else ENDING
+		s.hold = 5
 		var h: Dictionary = _cook(other)
 		s.pops.append({"x": h.x - 20.0 * h.dir, "y": h.y - 160.0, "t": 0, "points": -1})
 		play("bleh")
@@ -297,14 +312,16 @@ func _land(f: Dictionary) -> void:
 	_add(side, points)
 	s.plate[side].append({"kind": f.kind, "a": f.a, "b": f.b, "grain": f.grain})
 	s.pops.append({"x": PLATE_X[side], "y": PLATE_Y - 18.0, "t": 0, "points": points})
+	s.bump[side] = 12
 	play("plate")
 	if f.q == 3:
+		s.hold = 3
 		play("coin")
 	if s.plate[side].size() >= 4:
 		_add(side, 150)
 		s.shine.append({"side": side, "t": 0, "items": s.plate[side].duplicate(true)})
 		s.plate[side] = []
-		s.pops.append({"x": PLATE_X[side], "y": PLATE_Y - 70.0, "t": 0, "points": 150})
+		s.pops.append({"x": PLATE_X[side] + (-62.0 if side == 0 else 62.0), "y": PLATE_Y - 70.0, "t": 0, "points": 150})
 		s.hold = 4
 		play("bonus")
 
@@ -406,7 +423,7 @@ func draw(c: CanvasItem) -> void:
 		_trophy(c, 0)
 		_trophy(c, 1)
 	if s.t >= PLAY:
-		var u := Kit.overshoot(Kit.span(s.t, PLAY, PLAY + 16))
+		var u := Kit.overshoot(Kit.span(s.t, PLAY, PLAY + 16)) * (1.0 - Kit.ease_in(Kit.span(s.t, PLAY + 40, PLAY + 52)))
 		c.draw_set_transform(Vector2(480, 150), 0.0, Vector2(u, u))
 		Kit.text(c, "TIME!", Vector2(0, 0), 70, GOLD)
 		c.draw_set_transform(Vector2.ZERO)
@@ -583,16 +600,40 @@ func _skewer_on_grill(c: CanvasItem, side: int, i: int, x: float) -> void:
 	if low and sl.turn == 0:
 		_drips(c, sl, x, y, down)
 	_smoke(c, sl, x, y)
-	_skewer(c, sl.kind, sl.a, sl.b, sl.down, Vector2(x, y), 0.0, spin, sl.squash, sl.grain, 1.0)
-	if _perfect(sl.a, sl.b):   # ready: a golden glint that twinkles
-		var tw := Kit.swell(fposmod(s.t * 0.04 + Kit.noise(sl.grain), 1.0))
-		var at := Vector2(x - 12 + 24 * Kit.noise(sl.grain + int(s.t / 25.0)), y - 16)
-		var r: float = 4.0 + 7.0 * tw + 0.8 * sl.flash
-		c.draw_line(at - Vector2(r, 0), at + Vector2(r, 0), Color(1, 0.95, 0.6, 0.9), 2.5)
-		c.draw_line(at - Vector2(0, r), at + Vector2(0, r), Color(1, 0.95, 0.6, 0.9), 2.5)
-		c.draw_circle(at, 2.5, Color.WHITE)
+	var ready := _perfect(sl.a, sl.b)
+	if ready:                                 # ready: it shines
+		for k in 2:
+			c.draw_set_transform(Vector2(x, y), 0.0, Vector2(1.0, 0.62))
+			c.draw_circle(Vector2.ZERO, 52.0 - 12.0 * k + 3.0 * sin(s.t * 0.25), Color(1.0, 0.85, 0.35, 0.3))
+			c.draw_set_transform(Vector2.ZERO)
+	_skewer(c, sl.kind, sl.a, sl.b, sl.down, Vector2(x, y), 0.0, spin, sl.squash, sl.grain, 1.0, 1.5)
+	if s.t < PLAY and sl.z <= 0.0 and sl.turn == 0:
+		var up: float = sl.b if sl.down == 0 else sl.a
+		if maxf(sl.a, sl.b) <= BURNT and (ready or down >= 0.75 and up < 0.75):
+			_sign(c, Vector2(x, y - 46.0), ready, _picked(side, _cook(side)) == i)
 	if sl.flash > 0:
 		c.draw_circle(Vector2(x, y), 34.0 * Kit.ease_out(1.0 - sl.flash / 12.0), Color(1, 0.9, 0.5, 0.25 * sl.flash / 12.0))
+
+## What this skewer asks for: a round arrow, turn me; a golden arrow up, take me off.
+func _sign(c: CanvasItem, at: Vector2, ready: bool, mine: bool) -> void:
+	var size := (1.15 if mine else 0.85) + 0.1 * sin(s.t * 0.3)
+	c.draw_set_transform(at, 0.0, Vector2(size, size))
+	if ready:
+		var arrow := PackedVector2Array([Vector2(0, -20), Vector2(17, -2), Vector2(7, -2), Vector2(7, 13), Vector2(-7, 13), Vector2(-7, -2), Vector2(-17, -2)])
+		Kit.shape(c, arrow, GOLD, 3.5)
+		c.draw_line(Vector2(-3, 9), Vector2(-3, -5), Color("fff3c0"), 3)
+	else:
+		var turn: float = s.t * 0.09
+		for k in 2:
+			for q in 2:
+				var a := turn + q * PI
+				var tone := Kit.INK if k == 0 else Color.WHITE
+				c.draw_arc(Vector2.ZERO, 13, a, a + 2.2, 10, tone, 10.0 if k == 0 else 4.5)
+				var tip := Vector2(cos(a + 2.75), sin(a + 2.75)) * 13.0
+				var out := Vector2(cos(a + 2.2), sin(a + 2.2))
+				var wide := 11.0 if k == 0 else 7.0
+				c.draw_colored_polygon(PackedVector2Array([tip, out * (13.0 + wide), out * (13.0 - wide)]), tone)
+	c.draw_set_transform(Vector2.ZERO)
 
 ## Fat drops falling from the meat into the coals, each one making the coals flare a little.
 func _drips(c: CanvasItem, sl: Dictionary, x: float, y: float, down: float) -> void:
@@ -631,18 +672,19 @@ func _smoke(c: CanvasItem, sl: Dictionary, x: float, y: float) -> void:
 # ---------------------------------------------------------------- the meat
 
 static func _done_col(d: float) -> Color:
-	if d < 0.55:
-		return Color("e0566a").lerp(Color("c98a6a"), Kit.span(d, 0.1, 0.55))
-	if d < 0.75:
-		return Color("c98a6a").lerp(Color("b9692f"), Kit.span(d, 0.55, 0.75))
+	# three colours that nobody can mix up: pink is raw, gold is ready, black is burnt
+	if d < 0.72:
+		return Color("ef4f74").lerp(Color("d98a86"), Kit.span(d, 0.1, 0.72))
+	if d < 0.78:
+		return Color("d98a86").lerp(Color("ffb52e"), Kit.span(d, 0.72, 0.78))
 	if d <= 1.15:
-		return Color("b9692f").lerp(Color("8f4a20"), Kit.span(d, 0.75, 1.15))
-	return Color("8f4a20").lerp(Color("2a1814"), Kit.span(d, 1.15, BURNT))
+		return Color("ffb52e").lerp(Color("e08a1c"), Kit.span(d, 0.78, 1.15))
+	return Color("9a5220").lerp(Color("2a1814"), Kit.span(d, 1.15, BURNT))
 
 ## One skewer: rod, handle and pieces. The upper half of each piece shows the side that faces up, the lower half
 ## the side over the coals. spin goes from 0 to PI during a turn.
-func _skewer(c: CanvasItem, kind: int, a: float, b: float, down: int, at: Vector2, angle: float, spin: float, squash: float, grain: int, size: float) -> void:
-	var base := Transform2D(angle, Vector2(size * 1.1 * (1.0 + squash * 0.5), size * 1.1 * (1.0 - squash)), 0.0, at)
+func _skewer(c: CanvasItem, kind: int, a: float, b: float, down: int, at: Vector2, angle: float, spin: float, squash: float, grain: int, size: float, tall := 1.0) -> void:
+	var base := Transform2D(angle, Vector2(size * 1.1 * (1.0 + squash * 0.5), size * 1.1 * tall * (1.0 - squash)), 0.0, at)
 	c.draw_set_transform_matrix(base)
 	c.draw_line(Vector2(-37, 0), Vector2(31, 0), Kit.INK, 6.0)
 	c.draw_line(Vector2(-37, 0), Vector2(31, 0), STEEL, 3.0)
@@ -714,7 +756,10 @@ func _table(c: CanvasItem) -> void:
 	Kit.box(c, Rect2(400, 462, 160, 10), WOOD, 3.0)
 	c.draw_line(Vector2(404, 464), Vector2(556, 464), WOOD.lightened(0.25), 2.0)
 	for side in 2:
-		_plate(c, Vector2(PLATE_X[side], PLATE_Y), s.plate[side], 1.0)
+		if s.win == side or s.win == -1:       # it is up in the air by now
+			continue
+		var jolt := Kit.swell(float(s.bump[side]) / 12.0)
+		_plate(c, Vector2(PLATE_X[side], PLATE_Y + 5.0 * jolt), s.plate[side], 1.0 + 0.18 * jolt)
 	for sh in s.shine:   # a full plate shines and goes up and away
 		var u := Kit.span(sh.t, 10, 60)
 		var at := Vector2(PLATE_X[sh.side], PLATE_Y - 70.0 * Kit.ease_in(u))
@@ -804,11 +849,17 @@ func _trophy(c: CanvasItem, side: int) -> void:
 	var hand := Vector2(h.x + p.hand_a.x * h.dir, h.y - h.z - p.hand_a.y)
 	var u := Kit.ease_out(Kit.span(h.t, 0, 20))
 	var at: Vector2 = Vector2(PLATE_X[side], PLATE_Y).lerp(hand + Vector2(0, -8), u)
-	var items := []
-	for k in 4:
-		items.append({"kind": k % 3, "a": 0.95, "b": 0.9, "grain": k * 31 + side})
 	c.draw_circle(at, 46.0, Color(1, 0.9, 0.5, 0.2 + 0.1 * sin(s.t * 0.3)))
-	_plate(c, at, items, 1.2)
+	_plate(c, at, [], 1.0 + 0.9 * u)
+	for k in 13:                              # a mountain of meat falls onto it, one after the other
+		var fall := Kit.span(h.t, 16 + k * 4, 26 + k * 4)
+		if fall <= 0.0:
+			continue
+		var row := 0 if k < 5 else 1 if k < 9 else 2 if k < 12 else 3
+		var first: int = [0, 5, 9, 12][row]
+		var many: int = [5, 4, 3, 1][row]
+		var o := Vector2((k - first - (many - 1) * 0.5) * 17.0, -8.0 - 19.0 * row - 130.0 * (1.0 - Kit.ease_in(fall)))
+		_skewer(c, k % 3, 0.95, 0.9, 0, at + o, -0.2 + 0.4 * Kit.noise(k + 3), 0.0, 0.25 * (1.0 - Kit.span(h.t, 26 + k * 4, 34 + k * 4)) if fall >= 1.0 else 0.0, k * 31 + side, 0.85, 1.3)
 	for k in 14:
 		var v := fposmod(s.t / 70.0 + Kit.noise(k + side * 50), 1.0)
 		var x: float = CENTRE[side] - 150.0 + 300.0 * Kit.noise(k * 7 + side) + 20.0 * sin(v * 8.0 + k)
