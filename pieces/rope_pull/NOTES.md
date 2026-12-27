@@ -81,3 +81,22 @@ and points at the pot, a drawn flag with a pattern, and tuning the rival to miss
 ## Repairs (nice to have)
 
 - If nobody played, player 1 won (`piece.gd` 61, 203, 204): `s.keen` now starts at -1 in each pull and means "nobody heaved"; a pull that ends level with nobody heaving has no winner: both bend over laughing (new pose `LAUGH`, a short "ha ha ha"), then the next pull, and after the third the end with both laughing. A pull where somebody heaved is decided as before. The third pull always ends the match now (it could not be otherwise before). Proof, 30 seeds of two idle players: before player 1 won 2-0 with 2000 points in all 30 (21.8 s); now 0-0, 0 points, three laughs, 29.2 s with the ending. Two bots: no laugh in 30 matches, the same results as before.
+
+## Three and four
+
+**Three: three pulls, each time another pair**, and always all three. Whoever does not pull stands on the crate and **strikes the drum**:
+punch brings the next beat a sixth earlier, any other button a sixth later, never two beats in a row. The ring that closes on the skin
+always shows the true beat, so a careful pair is not fooled; whoever is fooled gives the drummer 20 points. After each pull the drummer
+jumps to the rope and one of the pullers jumps to the drum. **Four: two on each end.** Each friend pulls for himself on the beat, and the
+pull of one end is the average of the two; one asleep makes half of it. Both get every point. The two who lose fly in one after the other.
+
+- **Nobody waits:** with three everybody drums exactly once.
+- **The end.** Three: the most points wins (a pull is worth 1000), so the best one can also be the last drummer, and then he cheers on his
+  crate. Flags in the colours of the winners stand on the left, one for each pull. Four: as with two.
+- **Fair.** Places turn with each game. **Wins by place**, games of the bot, a tie counts for all: three 5, 10, 9 in `check` and 22, 26, 35
+  in 80 others; four 10, 14, 10, 14 and 39, 41, 39, 41.
+- **One and two did not change.** Twelve games each with one and with two, compared tick by tick with the old piece: identical.
+- **Length.** 30.8 s with three, 31.4 s with four.
+
+Weak points: the change to the drum is quick (28 ticks) and the two cross in the air. The bot of the drummer plays by chance, it does not
+try to fool anybody. A pair that slips together sits close and covers a part of each other. Watched on film, not played by hand.
