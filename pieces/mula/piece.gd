@@ -37,6 +37,8 @@ func start() -> void:
 	s.turn = 0
 	s.gait = 0.0        # where in the stride she is, 0 to 1
 	s.pace = 0.0        # px walked in the last tick, for the trot
+	s.trod = 0.0        # the way she has walked, across and in depth: it moves the hooves
+	s.was = Vector2(-1.0, -1.0)
 	s.face = -1.0       # follows boss.dir, so that a turn takes some ticks
 	s.fire = 1.0        # size of the flame, follows the mood
 	s.legs = 1          # gallops still to do
@@ -93,6 +95,11 @@ func boss_tick() -> void:
 		b.t -= 1
 		return
 	s.face = move_toward(s.face, float(b.dir), 0.2)
+	var here := Vector2(b.x, b.y)
+	if s.was.x >= 0.0 and b.st == "idle":
+		var went: Vector2 = here - s.was
+		s.trod += went.length() * (-1.0 if went.x * b.dir < -0.2 else 1.0)
+	s.was = here
 	s.fire = lerpf(s.fire, _mood(b), 0.12)
 	var h := nearest_hero()
 	match b.st:
@@ -598,8 +605,8 @@ func _mule(c: CanvasItem, b: Dictionary) -> void:
 	var face: float = s.face
 	if b.st == "defeat":
 		face = lerpf(lerpf(b.dir, _street(b), Kit.ease_io(Kit.span(t, 2, 16))), -_street(b), Kit.ease_io(Kit.span(t, 134, 148)))
-	if absf(face) < 0.4:
-		face = 0.4 * (1.0 if face >= 0.0 else -1.0)
+	if absf(face) < 0.5:          # never thinner than half: the side changes in the middle
+		face = 0.5 * (1.0 if face >= 0.0 else -1.0)
 	var coded: bool = b.st == "defeat" and t >= AWAY
 	# light of the fire on the stones, shadow
 	c.draw_set_transform(at + Vector2(face * 70, 4), 0.0, Vector2(1.0, 0.26))
@@ -623,8 +630,10 @@ func _mule(c: CanvasItem, b: Dictionary) -> void:
 		push -= 21.0 * absf(face) * side
 	c.draw_set_transform(at + Vector2(push, 0), 0.0, Vector2(absf(face), 1.0))
 	Kit.Art.boss(c, "mula", pick[0], pick[1], Vector2.ZERO, side, tint)
-	if b.st == "breath" and pick[1] >= 39:            # the fire that leaves her, from tick 39 of the drawing
-		Kit.Art.boss(c, "mula", "fx_breath", pick[1] - 39, Vector2.ZERO, side, tint)
+	if b.st == "breath" and pick[1] >= 39:            # the fire that leaves her, from tick 39 of the drawing: 37 ticks, and then it fades
+		var left := 1.0 - Kit.span(pick[1] - 39, 34, 44)
+		if left > 0.0:
+			Kit.Art.boss(c, "mula", "fx_breath", pick[1] - 39, Vector2.ZERO, side, Color(tint, left))
 	c.draw_set_transform(Vector2.ZERO)
 	var off: Vector2 = HEAD.get(pick[0], Vector2(95, -180))
 	var head := at + Vector2(push + off.x * absf(face) * side, off.y)
@@ -664,7 +673,7 @@ func _drawing(b: Dictionary) -> Array:
 			return ["stomp", 30 + (st - 116) * 3 / 2]
 		"idle", "proud":
 			if b.st == "idle" and s.pace > 0.45:     # the hooves follow the stones: 111 px for each turn of the loop
-				return ["walk", int(fposmod(b.x * float(b.dir), 111.0) * 56.0 / 111.0)]
+				return ["walk", int(fposmod(s.trod, 111.0) * 56.0 / 111.0)]
 			return ["idle", t]
 		"charge", "double":
 			var warn: int = table()[b.st].warn
