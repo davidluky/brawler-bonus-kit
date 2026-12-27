@@ -47,3 +47,28 @@ Streamers that catch on the arches and hang, and paper that the fighters' feet k
 
 - Streamers that vanished in sight (`piece.gd` 155, with 11 and 36): `SIDE` is now 470, more than the longest flight (430 px, line 36) with its curl, roll and shadow. A streamer wraps around the street SIDE px out on the side it comes from (`_place(x, way)`), so it never wraps where it can be seen; it is left out only when all of it, flight and all, is outside the picture. The paper and the cannons keep their old wrap (270 px on each side), so they are unchanged. ROAD stays 1500: wrapping on the far side of each streamer's flight needs 960 + 470 + a little, which fits; a wrap of 470 on both sides at once would not. Proof: one lying streamer of 430 px, rendered alone on black, view_x scrolled 2 px a frame from -600 to 2600 and back, for a streamer thrown to the right and one thrown to the left. Before: in every pass the streamer vanished or popped in twice with 185 columns visible at once. After: 0 such jumps; it always enters and leaves by the edge, 1 to 5 columns at a time.
 - Seen, not changed (not on the card): the paper of a cannon flies up to about 310 px sideways from its mouth, a little more than the 270 px of its wrap, so a few pieces at the very edge (up to about 40 px) could still pop when the camera walks.
+
+## Second pass
+
+A player would say: **"Paper falls, and nothing ever happens."**
+
+| line | before | after |
+|---|---|---|
+| 3 where to look | 1 (5-6 s) | 1 (12.5 s) |
+| 5 motion | 1 (4 s) | 2 (2.4 s, 10 s) |
+| 8 tones and outline | 1 (4 s) | 2 (3 s) |
+| 9 its city | 1 (3 s) | 1 (3 s) |
+| 12 one moment | 0 (2.6 s, 11 s, a puff at the bottom edge) | 2 (10-12 s) |
+| **total** | **4** | **8** |
+
+Three changes:
+
+1. **Cannons one can see.** Three painted carnival cannons stand on the pavement. The fuse burns, the barrel squats, rolls back and fires. The shot used to come from below the picture.
+2. **A peak.** A small shot, then a great one: all cannons in a roll, twice as much paper, nine streamers. In between only paper falls and a streamer now and then.
+3. **The flat beige sheet is gone.** The flash is a small star at the mouth of the cannon and no longer lies over the legs of a fighter.
+
+The marks were given by a fresh agent (Claude) that had not worked on the piece. It got the old and the new film under neutral letters, without being told which was which. It saw pictures only: nobody has listened to the sound or played with a keyboard. In the first look (7) it took the cannons for wheeled bins. They were drawn again, with a leaning barrel and a big spoked wheel, and the same judge, who now knew the older films, recognised them at once: 8.
+
+Frame time about 2.7 ms, limit 4.0.
+
+Still weak: at the peak (11.5-13 s) streamers fall beside and behind the orange fighter and make that part of the picture busy. In the light version the streamers have corners. Nothing on the cannons is special to Rio.
