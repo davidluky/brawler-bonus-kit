@@ -33,8 +33,9 @@ const SETTLE := 30
 const INTRO := 58
 const ROLL_MAX := 175
 const FLY := 24
-const PLAY_END := 1440    # no round begins after this
+const PLAY_END := 1440    # about here the last round ends
 const ENDING := 168
+const LAST := 250         # a round takes about this long: one that would end after PLAY_END is the last, and counts double
 const SMALL := 9.0
 const BIG := 16.0
 const SHOOT := 11.0
@@ -59,6 +60,7 @@ func start() -> void:
 	s.pt = 0
 	s.round = 0
 	s.final = false
+	s.lead = rand_int(0, 1)   # whose turn it is when both shooters push the same marble in the same step
 	s.rival = 0
 	s.luck = rand_int(0, 9999)
 	s.hold = 0
@@ -150,6 +152,7 @@ func tick(inputs: Array) -> void:
 			if s.pt >= INTRO:
 				_begin_aim()
 		"aim":
+			_air_all()      # a new heap may still be falling
 			_aim(keys)
 		"roll":
 			_roll()
@@ -199,7 +202,7 @@ func _begin_aim() -> void:
 	s.phase = "aim"
 	s.pt = 0
 	s.round += 1
-	s.final = s.t + 250 >= PLAY_END
+	s.final = s.t + LAST >= PLAY_END   # decided once: after the double round it ends, see _settle
 	for i in 2:
 		var b: Dictionary = s.balls[i]
 		var sh: Dictionary = s.sh[i]
@@ -358,6 +361,7 @@ func _sub() -> void:
 		live[i].vy += dv[i].y
 		live[i].x += dp[i].x
 		live[i].y += dp[i].y
+	var claims := {}       # marble: who pushed it in this very step
 	for h in hits:
 		var ba: Dictionary = live[h[0]]
 		var bb: Dictionary = live[h[1]]
@@ -365,8 +369,10 @@ func _sub() -> void:
 		# who pushed it: the slower one takes the name of the faster one
 		if ba.k != 2 and speed[h[0]] < speed[h[1]]:
 			ba.by = bb.by
+			claims[h[0]] = claims.get(h[0], []) + [bb.by]
 		if bb.k != 2 and speed[h[1]] < speed[h[0]]:
 			bb.by = ba.by
+			claims[h[1]] = claims.get(h[1], []) + [ba.by]
 		var mid := Vector2((ba.x + bb.x) * 0.5, (ba.y + bb.y) * 0.5)
 		if ba.k == 2:
 			s.touch[ba.slot] = [bb.id, s.pt]
@@ -396,6 +402,10 @@ func _sub() -> void:
 			s.fx.append({"k": "clack", "x": mid.x, "y": mid.y, "t": 0, "n": int(18.0 + vrel * 5.0), "c": -1})
 			if not sounds.has("clack"):
 				play("clack" if vrel > 3.0 else "clink")
+	for a: int in claims:
+		if claims[a].has(0) and claims[a].has(1):   # both at once: they take turns
+			live[a].by = s.lead
+			s.lead = 1 - int(s.lead)
 
 ## A pebble lifts a rolling marble a little; it keeps its way.
 func _pebble(b: Dictionary, sp: float) -> void:
@@ -413,14 +423,18 @@ func _pebble(b: Dictionary, sp: float) -> void:
 			play("pebble")
 			return
 
-## The grass at the edge of the patch stops what rolls too far.
+## The grass at the edge of the patch stops what rolls too far. Nothing comes back into the ring from there.
 func _bounds(b: Dictionary) -> void:
+	if b.out and (absf(b.x) > 246.0 or absf(b.y) > 172.0):
+		b.vx = 0.0
+		b.vy = 0.0
 	if absf(b.x) > 246.0:
 		b.x = signf(b.x) * 246.0
 		b.vx *= -0.3
 	if absf(b.y) > 172.0:
 		b.y = signf(b.y) * 172.0
-		b.vy *= -0.3
+		b.vy = 0.0
+		b.vx *= 0.6
 
 func _cross(b: Dictionary) -> void:
 	if b.k == 2:
@@ -544,7 +558,7 @@ func _settle() -> void:
 			k0.ty = clampf(k0.ty - way * 26.0, -150.0, 150.0)
 			k1.ty = clampf(k1.ty + way * 26.0, -150.0, 150.0)
 	if s.pt >= SETTLE:
-		if s.t >= PLAY_END:
+		if s.final:
 			_begin_end()
 		else:
 			_begin_aim()
