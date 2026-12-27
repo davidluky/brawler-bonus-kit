@@ -63,6 +63,8 @@ func start() -> void:
 	s.stop_by = 0
 	s.combo = false
 	s.chokes = 0
+	s.eaten = false        # a cone is in the belly: it is coughed out at the end of the choking
+	s.roar = false         # a third was lost while he chokes: he roars when the choking is paid
 	s.fx = []
 	s.marks = []
 	s.cones = []
@@ -155,10 +157,10 @@ func _chest_world(b: Dictionary, p: Dictionary) -> Vector2:
 
 func boss_tick() -> void:
 	var b: Dictionary = s.boss
+	_cones_hit()              # also in a hit stop: the other player's punch goes on
 	if s.stop > 0:
 		_hold()
 		return
-	_cones_hit()
 	var h := nearest_hero()
 	var walking := false
 	match b.st:
@@ -262,11 +264,18 @@ func boss_tick() -> void:
 				_land(1.0, b.x)
 			if b.t == 120:
 				play("cough")
-				var away := 1.0 if b.x < 480.0 else -1.0
-				_cone(b.x + away * 40.0, b.y + 4.0, away * 7.5, 8.0)
-				s.cones[-1].z = 140.0
+				if s.eaten:
+					s.eaten = false
+					var away := 1.0 if b.x < 480.0 else -1.0
+					_cone(b.x + away * 40.0, b.y + 4.0, away * 7.5, 8.0)
+					s.cones[-1].z = 140.0
 			if b.t >= 148:
-				_rest()
+				if s.roar:
+					s.roar = false
+					go("phase")
+					play("roar")
+				else:
+					_rest()
 		"phase":
 			if b.t == 12:
 				_fx("ring", b.x, b.y)
@@ -463,6 +472,7 @@ func _cones_move() -> void:
 			if cn.t >= 16:
 				if fight and _open():
 					_choke(cn.by)
+					s.eaten = true
 					cn.st = "gone"
 				else:
 					cn.st = "fly"
@@ -502,7 +512,7 @@ func boss_hurt(kind: String, damage: int, h: Dictionary) -> int:
 		return 0
 	s.hit_at = s.t
 	s.hit_pos = Vector2(b.x - signf(b.x - h.x) * 58.0, b.y - 96.0 - h.z)
-	if kind == "air" and _open():
+	if kind == "air" and _open() and (h.x - b.x) * b.dir > 0.0:      # only into the mouth, never through his back
 		_choke(h.slot)
 		return damage * 2
 	if s.stop == 0:
@@ -513,6 +523,9 @@ func boss_hurt(kind: String, damage: int, h: Dictionary) -> int:
 func phase_changed(_phase: int) -> void:
 	s.strikes.clear()
 	s.combo = false
+	if s.boss.st == "choke":
+		s.roar = true
+		return
 	go("phase")
 	play("roar")
 
@@ -791,14 +804,14 @@ func draw(c: CanvasItem) -> void:
 
 func _w(b: Dictionary, p: Dictionary, v: Vector2) -> Vector2:
 	var face: float = s.face
-	if absf(face) < 0.25:
-		face = 0.25 * (1.0 if b.dir > 0 else -1.0)
+	if absf(face) < 0.5:          # never thinner than half
+		face = 0.5 * (1.0 if b.dir > 0 else -1.0)
 	return Vector2(b.x + p.shift + v.x * face, b.y + v.y)
 
 func _beast(c: CanvasItem, b: Dictionary, p: Dictionary) -> void:
 	var face: float = s.face
-	if absf(face) < 0.25:
-		face = 0.25 * (1.0 if b.dir > 0 else -1.0)
+	if absf(face) < 0.5:          # never thinner than half
+		face = 0.5 * (1.0 if b.dir > 0 else -1.0)
 	var bump := Kit.swell(Kit.span(s.t - s.thud, 0, 9)) * 0.03 * float(s.thud_p)
 	var lie: float = p.lie
 	var grass: float = p.grass
