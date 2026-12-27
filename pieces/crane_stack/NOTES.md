@@ -100,3 +100,22 @@ the last five seconds, and a tighter camera that follows the higher roof instead
   Proof, a freeze beginning 1 to 8 ticks before each of the three winds (6, 13, 20 s), 24 runs, whistle and choice of its
   side (they are in the same `if`) counted: with a 9-tick freeze, lost in 24 of 24 before, 0 of 24 after; with the piece's own
   4-tick freeze, lost in 9 of 24 before (offsets 1 to 3 of each wind), 0 of 24 after. `check` GREEN, it lasts 30.1 s.
+
+## Three and four
+
+**Three: three cranes and three towers**, 294 px apart instead of 316. The middle crane stands to the right of its tower like the right one. The
+hooks of the middle and the right crane start out of step. The wind sock moves into the wide gap on the left. **Four: two towers with two
+friends each**, one on each side of the red button. They drop one container each, in turn: the arrow over a head and the colour of the cab say
+who is next. A button that is still held from the last time does nothing.
+
+- **The pelican** goes to the highest tower, whichever of the three it is. At the end it sits down on the head of whoever has the lowest one.
+- **The end.** The rope of light stops at the lowest roof, then the best tower lights up: with four, in the two colours of its friends.
+- **A falling tower** never touches the next one: what tumbles off only falls through the picture, as with two.
+- **Fair.** Cranes and pairs turn with each game. **Wins by place**, games of the bot: three 9, 9, 13 in `check` and 30, 31, 29 in 80
+  others; four 18, 17, 10, 11 in `check` and 39, 42, 44, 41 in 80 others (a draw counts for all who share it).
+- **Length.** About 30 s, as with two.
+- **One and two did not change.** Twelve games each with one and with two, compared tick by tick with the piece before: identical.
+
+Weak points: with three, the hook of the middle crane swings close to its neighbour on the right, and the middle fighter stands in front of his
+own mast; he shifts a little with the camera so that he never hides a tower. With four, each friend waits for the other one's container, two
+or three seconds. Watched on film, not played by hand.
