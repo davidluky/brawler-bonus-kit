@@ -24,8 +24,8 @@ const LINKS := 13         # points of a tail
 const LINK := 10.5
 const REAR := 16          # ticks of warning before a dive
 const DIVE := 30
-const PAPER := [Color("14b8a2"), Color("ff7a2c")]
-const SIGN := [Color("ffe14d"), Color("fff4dc")]
+const PAPER := [Color("14b8a2"), Color("ff7a2c"), Color("7a5cff"), Color("f0479a")]
+const SIGN := [Color("ffe14d"), Color("fff4dc"), Color("9df0ff"), Color("47306e")]
 const FLYING_ART := false               # true: the shared kite_blue / kite_red in the sky instead of the paper kites
 const KITE_ART := ["kite_blue", "kite_red"]
 const KITE_CORNERS := [Vector2(-2, -23), Vector2(33, -1), Vector2(7, 39), Vector2(-30, 5)]   # its paper, round the cross
@@ -33,14 +33,25 @@ const KITE_AT := Vector2(32.3, 43.4)   # puts the cross of the shared kite on th
 const KITE_TURN := 0.148               # its spine leans a little in the drawing
 const TORN_AT := Vector2(29.0, 47.0)
 const TORN_TURN := 0.076
-const TORN_TINT := [Color(0.18, 1.11, 3.5), Color(2.3, 0.73, 0.96)]   # the green torn kite in the colours of its owner
+const TORN_TINT := [Color(0.18, 1.11, 3.5), Color(2.3, 0.73, 0.96), Color(1.1, 0.55, 5.4), Color(2.1, 0.4, 3.1)]   # the green torn kite in the colours of its owner
 
 func info() -> Dictionary:
-	return {"kind": "bonus", "title": "Kite duel", "city": "rio", "seconds": 26}
+	return {"kind": "bonus", "title": "Kite duel", "city": "rio", "seconds": 26, "players": 4}
 
 func start() -> void:
 	s.rival = 0
-	s.k = [_kite(0, Vector2(330, 170)), _kite(1, Vector2(630, 170))]
+	s.luck = 0
+	s.best = []           # with three and four: who won
+	s.loot = []           # and whose kites hang on each wall
+	if s.players > 2:
+		s.luck = rand_int(0, 9999)          # places turn with each game
+		s.k = []
+		for p in s.players:
+			s.loot.append([])
+			var at := Vector2(_middle(p), [140.0, 205.0, 165.0, 228.0][_place(p)])   # each one at a height of his own
+			s.k.append(_kite(p, at))
+	else:
+		s.k = [_kite(0, Vector2(330, 170)), _kite(1, Vector2(630, 170))]
 	s.wind = 0.0          # what pushes the kites
 	s.feel = 0.0          # what the tails already feel
 	s.gust = {"t": 0, "at": 170, "dir": 1.0, "long": 90}
@@ -60,7 +71,40 @@ func _kite(p: int, at: Vector2) -> Dictionary:
 	for i in LINKS:
 		tail.append(at + Vector2(0, 30 + i * LINK))
 	return {"p": p, "at": at, "v": Vector2.ZERO, "steer": Vector2.ZERO, "a": 0.0, "st": "fly", "t": 0, "aim": Vector2.DOWN,
-		"slack": 12.0, "tail": tail, "held": 0, "hat": 0, "won": 0, "tug": 0.0}
+		"slack": 12.0, "tail": tail, "held": 0, "hat": 0, "safe": 0, "won": 0, "tug": 0.0}
+
+# ---------------------------------------------------------------- the places: two roofs, or one for each of three or four
+
+func _many() -> int:
+	return maxi(s.players, 2)
+
+func _place(p: int) -> int:
+	return p if s.players < 3 else (p + int(s.luck)) % int(s.players)
+
+func feet(p: int) -> Vector2:
+	if s.players < 3:
+		return FEET[p]
+	return Vector2((_place(p) + 0.5) * Kit.W / s.players, 452)
+
+func _dir(p: int) -> float:
+	return 1.0 if feet(p).x <= 480.0 else -1.0
+
+func hand(p: int) -> Vector2:
+	if s.players < 3:
+		return HAND[p]
+	return feet(p) + Vector2(36.0 * _dir(p), -156)
+
+## Where the kite of p likes to stand: a little nearer to the middle than its owner.
+func _middle(p: int) -> float:
+	if s.players < 3:
+		return hand(p).x + (150 if p == 0 else -150)
+	return lerpf(hand(p).x, 480.0, 0.28)
+
+## Who has lost, once the bell rang.
+func _lost_it(p: int) -> bool:
+	if s.players < 3:
+		return winner() == 1 - p
+	return s.t >= PLAY and not p in s.best
 
 func points(p: int) -> int:
 	return s.rival if p == 1 and s.players == 1 else s.score[p]
@@ -88,7 +132,7 @@ func tick(inputs: Array) -> void:
 	if s.t % 40 == 0:
 		s.mood = rand_int(0, 99)
 	_blow()
-	for p in 2:
+	for p in _many():
 		var pad := 0
 		if s.t < PLAY:
 			if p < s.players:
@@ -96,6 +140,8 @@ func tick(inputs: Array) -> void:
 			elif s.mood > 22:
 				pad = _brain(1, 0.35)
 		_fly(s.k[p], pad)
+	if s.players > 2:
+		_spread()
 	if s.t < PLAY:
 		_crossings()
 	_lost()
@@ -104,11 +150,34 @@ func tick(inputs: Array) -> void:
 	if s.t == PLAY:
 		s.win = _lead()   # decided once: nothing after the bell can change it
 		play("bell")
-	if s.t == PLAY + 58 and winner() >= 0:
+		if s.players > 2:
+			for p in s.players:
+				if s.score[p] == s.score.max():
+					s.best.append(p)
+	if s.players > 2 and s.t == PLAY + 58:
+		for p in s.players:
+			if _lost_it(p):
+				s.k[p].hat = 400
+		play("bonk")
+	elif s.t == PLAY + 58 and winner() >= 0:
 		s.k[1 - winner()].hat = 400
 		play("bonk")
 	elif s.t == PLAY + 64:
 		play("cheer")
+
+## Three or four kites in one sky: two that stand in the same air push each other away, so none hides another. A dive goes through.
+func _spread() -> void:
+	for i in s.players:
+		for j in i:
+			var a: Dictionary = s.k[j]
+			var b: Dictionary = s.k[i]
+			if a.st in ["fly", "rear", "pull"] and b.st in ["fly", "rear", "pull"]:
+				var gap: Vector2 = b.at - a.at
+				var near := 92.0 - gap.length()
+				if near > 0.0:
+					var push := (gap.normalized() if gap.length() > 1.0 else Vector2.RIGHT) * near * 0.011
+					b.v += push
+					a.v -= push
 
 func winner() -> int:
 	return int(s.win) if s.win > -2 else _lead()
@@ -137,6 +206,7 @@ func _go(k: Dictionary, state: String) -> void:
 func _fly(k: Dictionary, pad: int) -> void:
 	k.t += 1
 	k.hat = maxi(k.hat - 1, 0)
+	k.safe = maxi(k.safe - 1, 0)
 	var want := Vector2(float(pad & Kit.RIGHT != 0) - float(pad & Kit.LEFT != 0), float(pad & Kit.DOWN != 0) - float(pad & Kit.UP != 0))
 	if k.hat > 0:         # with a kite on his head he pulls half blind
 		want *= 0.45
@@ -145,12 +215,12 @@ func _fly(k: Dictionary, pad: int) -> void:
 	k.steer = steer
 	var at: Vector2 = k.at
 	var v: Vector2 = k.v
-	var home: Vector2 = HAND[k.p]
+	var home: Vector2 = hand(k.p)
 	var lean := 0.0
 	k.held = k.held + 1 if pad & Kit.DOWN else 0
 	match k.st:
 		"gone":           # after the bell only the winner's kite comes back, sooner, so the winner never loops without one
-			if (k.t > 74 and s.t < PLAY) or (k.t > 24 and s.t >= PLAY and winner() != 1 - int(k.p)):
+			if (k.t > 74 and s.t < PLAY) or (k.t > 24 and s.t >= PLAY and not _lost_it(k.p)):
 				_go(k, "rise")
 				k.at = home + Vector2(0, -10)
 				k.v = Vector2(0, -1)
@@ -159,15 +229,16 @@ func _fly(k: Dictionary, pad: int) -> void:
 				play("up")
 			return
 		"rise":           # a new kite goes up, and nobody can cut it yet
-			var top := Vector2(home.x + (70 if k.p == 0 else -70), 150)
+			var top := Vector2(home.x + (70 if k.p == 0 else -70), 150) if s.players < 3 else Vector2(_middle(k.p), 150)
 			v = v.lerp((top - at) * 0.05, 0.1)
 			v.x += sin(k.t * 0.3) * 0.25
 			lean = v.x * 0.07 + sin(k.t * 0.3) * 0.2
 			if k.t > 52:
 				_go(k, "fly")
+				k.safe = 50 if s.players > 2 else 0      # with many hunters: a moment to look around
 		"fly":
 			v += steer * 0.27 + Vector2(s.wind * 0.12, 0)
-			v += Vector2((home.x + (150 if k.p == 0 else -150) - at.x) * 0.0004, (150.0 - at.y) * 0.0009)
+			v += Vector2((_middle(k.p) - at.x) * 0.0004, (150.0 - at.y) * 0.0009)
 			v.y += sin(s.t * 0.05 + k.p * 2.0) * 0.02
 			v *= 0.953
 			lean = v.x * 0.1 + steer.x * 0.22 + s.wind * 0.12
@@ -212,7 +283,7 @@ func _fly(k: Dictionary, pad: int) -> void:
 				_go(k, "pull")
 				play("up")
 	if s.t >= PLAY and k.st != "gone":
-		if winner() != 1 - int(k.p):   # the winner draws a loop
+		if not _lost_it(k.p):   # the winner draws a loop
 			var a: float = (s.t - PLAY) * 0.085
 			var centre := Vector2(480 + (home.x - 480) * 0.55, 160)
 			v = v.lerp((centre + Vector2(sin(a), -cos(a)) * 74 - at) * 0.16, 0.4)
@@ -220,7 +291,7 @@ func _fly(k: Dictionary, pad: int) -> void:
 		else:                          # the loser's kite comes home
 			var u := Kit.span(s.t, PLAY + 10, PLAY + 58)
 			if s.t < PLAY + 58:
-				v = v.lerp((Vector2(FEET[k.p].x, 262) - at) * (0.02 + 0.3 * u * u), 0.3) + Vector2(sin(s.t * 0.3), 0) * (1.0 - u)
+				v = v.lerp((Vector2(feet(k.p).x, 262) - at) * (0.02 + 0.3 * u * u), 0.3) + Vector2(sin(s.t * 0.3), 0) * (1.0 - u)
 				lean = PI * u
 			else:
 				_go(k, "gone")
@@ -262,7 +333,7 @@ func _tail(tail: Array, root: Vector2, _v: Vector2) -> void:
 
 ## The line as it is drawn and as it is cut: a real curve from the hand to the kite.
 func line(k: Dictionary) -> PackedVector2Array:
-	var from: Vector2 = HAND[k.p]
+	var from: Vector2 = hand(k.p)
 	var to: Vector2 = k.at
 	var mid := (from + to) * 0.5 + Vector2(s.wind * 16.0, k.slack)
 	var out := PackedVector2Array()
@@ -272,22 +343,35 @@ func line(k: Dictionary) -> PackedVector2Array:
 	return out
 
 func _crossings() -> void:
-	for p in 2:
-		var me: Dictionary = s.k[p]
-		var other: Dictionary = s.k[1 - p]
-		if me.st != "dive" or me.t < 3 or not other.st in ["fly", "rear", "dive", "pull", "stall"]:
-			continue
-		var at: Vector2 = me.at
-		var v: Vector2 = me.v
-		var l := line(other)
-		for i in range(2, 15):
-			var hit: Variant = _cross(at - v * 1.2, at + v * 0.6, l[i], l[i + 1])
-			if hit != null:
-				s.stop = 7
-				s.cut = {"by": p, "at": hit, "i": i}
-				s.pops.append({"at": hit, "t": 0, "n": 0, "p": p})
-				play("twang")
+	if s.players > 2:
+		for n in s.players * s.players:          # any kite can cut any other; who is looked at first turns with every tick
+			var p: int = (n + int(s.t)) % int(s.players)
+			var o: int = n / int(s.players)
+			if p != o and s.k[o].safe == 0 and _cuts(p, o):
 				return
+		return
+	for p in 2:
+		if _cuts(p, 1 - p):
+			return
+
+## Does the dive of p cross the line of o now?
+func _cuts(p: int, o: int) -> bool:
+	var me: Dictionary = s.k[p]
+	var other: Dictionary = s.k[o]
+	if me.st != "dive" or me.t < 3 or not other.st in ["fly", "rear", "dive", "pull", "stall"]:
+		return false
+	var at: Vector2 = me.at
+	var v: Vector2 = me.v
+	var l := line(other)
+	for i in range(2, 15):
+		var hit: Variant = _cross(at - v * 1.2, at + v * 0.6, l[i], l[i + 1])
+		if hit != null:
+			s.stop = 7
+			s.cut = {"by": p, "at": hit, "i": i, "of": o}
+			s.pops.append({"at": hit, "t": 0, "n": 0, "p": p})
+			play("twang")
+			return true
+	return false
 
 func _cross(a: Vector2, b: Vector2, c: Vector2, d: Vector2) -> Variant:
 	var r := b - a
@@ -301,20 +385,28 @@ func _cross(a: Vector2, b: Vector2, c: Vector2, d: Vector2) -> Variant:
 
 func _snap() -> void:
 	var by: int = s.cut.by
-	var other: Dictionary = s.k[1 - by]
+	var of: int = s.cut.of
+	var other: Dictionary = s.k[of]
 	var pts := []
 	var l := line(other)
 	for i in int(s.cut.i) + 1:
 		pts.append(l[i])
-	s.whips.append({"p": 1 - by, "pts": pts, "t": 0})
-	s.lost.append({"p": 1 - by, "at": other.at, "a": other.a, "tail": other.tail.duplicate(), "t": 0, "st": "fall", "from": other.at,
+	s.whips.append({"p": of, "pts": pts, "t": 0})
+	s.lost.append({"p": of, "at": other.at, "a": other.a, "tail": other.tail.duplicate(), "t": 0, "st": "fall", "from": other.at,
 		"v": Vector2(s.k[by].v) * 0.25})
 	_go(other, "gone")
 	_go(s.k[by], "pull")
 	_add(by, 100)
+	_hang(by, of, 1)
 	s.pops.append({"at": s.cut.at, "t": 0, "n": 100 if s.t < GOLDEN else 200, "p": by})
 	s.k[by].won = s.t
 	play("snap")
+
+## With three and four the kites on the wall have the colour of those who lost them.
+func _hang(by: int, of: int, n: int) -> void:
+	if s.players > 2:
+		for i in n * (2 if s.t >= GOLDEN else 1):
+			s.loot[by].append(of)
 
 func _lost() -> void:
 	for l: Dictionary in s.lost:
@@ -328,13 +420,15 @@ func _lost() -> void:
 			at += v
 			at.x = clampf(at.x, 60, 900)
 			l.a = lerp_angle(l.a, sin(l.t * 0.062) * 0.8, 0.1)
-			for p in 2:
+			for q in _many():
+				var p: int = q if s.players < 3 else (q + int(s.t)) % int(s.players)
 				var k: Dictionary = s.k[p]
 				if s.t < PLAY and l.t > 24 and k.st in ["fly", "pull", "dive", "rear", "rise"] and at.distance_to(k.at) < 50.0:
 					l.st = "caught"
 					l.by = p
 					l.t = 0
 					_add(p, 200)
+					_hang(p, l.p, 2)
 					s.pops.append({"at": at, "t": 0, "n": 200 if s.t < GOLDEN else 400, "p": p})
 					k.won = s.t
 					play("take")
@@ -352,7 +446,7 @@ func _lost() -> void:
 		elif l.st == "home":      # straight to the head of its owner
 			var u := Kit.span(l.t, 0, 44)
 			var from: Vector2 = l.from
-			var head := Vector2(FEET[l.p].x + 6, 280)
+			var head := Vector2(feet(l.p).x + 6, 280)
 			at = from.lerp(head, Kit.ease_io(u)) + Vector2(0, -95 * sin(u * PI))
 			l.a = lerpf(l.a, PI, 0.08)
 			if u >= 1.0:
@@ -382,7 +476,7 @@ func _strings() -> void:
 		for i in range(1, n):
 			var q: Vector2 = w.pts[i]
 			var u := float(i) / n
-			q += Vector2((HAND[w.p].x - q.x) * 0.035 * u, 1.0 + w.t * 0.14 * u + sin(w.t * 0.5 + i) * 1.4 * u)
+			q += Vector2((hand(w.p).x - q.x) * 0.035 * u, 1.0 + w.t * 0.14 * u + sin(w.t * 0.5 + i) * 1.4 * u)
 			q.y = minf(q.y, 448.0)
 			w.pts[i] = q
 	s.whips = s.whips.filter(func(q): return q.t < 60)
@@ -416,7 +510,8 @@ func bot(p: int) -> int:
 ## Comes above the other line, waits for a good moment, dives. Hesitates and misses like a person.
 func _brain(p: int, sharp: float) -> int:
 	var me: Dictionary = s.k[p]
-	var other: Dictionary = s.k[1 - p]
+	var aim := 1 - p if s.players < 3 else _prey(p)
+	var other: Dictionary = s.k[aim]
 	var at: Vector2 = me.at
 	var beat := int(s.t / 34) * 7 + p * 131 + int(s.salt)
 	if me.st in ["gone", "rise"]:
@@ -426,9 +521,14 @@ func _brain(p: int, sharp: float) -> int:
 	for l: Dictionary in s.lost:
 		if l.st == "fall" and l.t > 22 and Kit.noise(beat) < sharp + 0.25:
 			return _toward(at, Vector2(l.at) + Vector2(l.v) * 8.0, 10.0, false)
-	var q := HAND[1 - p] as Vector2
+	var q := hand(aim) as Vector2
 	q = q.lerp(other.at, 0.62)
-	if other.st in ["rear", "dive"] and Kit.noise(beat + 3) < sharp:      # get the line out of the way
+	if s.players > 2:                      # with more hunters he looks at the nearest one that dives
+		for o in s.players:
+			var foe: Dictionary = s.k[o]
+			if o != p and foe.st in ["rear", "dive"] and absf(foe.at.x - at.x) < 210.0 and Kit.noise(beat + 3) < sharp * 0.8:
+				return (Kit.RIGHT if foe.at.x < at.x else Kit.LEFT) | Kit.UP
+	elif other.st in ["rear", "dive"] and Kit.noise(beat + 3) < sharp:      # get the line out of the way
 		return (Kit.RIGHT if other.at.x < at.x else Kit.LEFT) | Kit.UP
 	var side := -1.0 if at.x < q.x else 1.0
 	if q.x < 230:
@@ -443,6 +543,22 @@ func _brain(p: int, sharp: float) -> int:
 	if me.st == "rear" or (at.distance_to(spot) < 52.0 and Kit.noise(beat + 9) < sharp):
 		return (Kit.RIGHT if side < 0.0 else Kit.LEFT) | Kit.PUNCH
 	return _toward(at, spot, 22.0, false)
+
+## Whose line he goes for: mostly the nearest one that can be cut, at times the one who leads.
+func _prey(p: int) -> int:
+	var best := -1
+	var cost := 99999.0
+	for o in s.players:
+		if o == p:
+			continue
+		var far := absf((hand(o).x + s.k[o].at.x) * 0.5 - s.k[p].at.x) + 260.0 * Kit.noise(int(s.t / 110) * 17 + o * 5 + p * 31 + int(s.salt))
+		if s.k[o].st in ["gone", "rise"] or s.k[o].safe > 20:
+			far += 900.0
+		far -= s.score[o] * 0.1
+		if far < cost:
+			cost = far
+			best = o
+	return best
 
 func _toward(at: Vector2, to: Vector2, near: float, _x: bool) -> int:
 	var out := 0
@@ -462,37 +578,42 @@ func draw(c: CanvasItem) -> void:
 	_hill(c, late)
 	_flock(c, late)
 	_washing(c)
-	for p in 2:
+	for p in _many():
 		_roof(c, p)
-	_dog_draw(c)
+	if s.players < 3:
+		_dog_draw(c)
 	for w: Dictionary in s.whips:
 		var pts := PackedVector2Array(w.pts)
 		if pts.size() > 1:
 			c.draw_polyline(pts, Color(Kit.INK, 1.0 - Kit.span(w.t, 40, 60)), 4)
 			c.draw_polyline(pts, Color(1, 1, 1, 1.0 - Kit.span(w.t, 40, 60)), 2)
-	for p in 2:
+	for p in _many():
 		_person(c, p)
-	for p in 2:
+	if s.players > 2:
+		_dog_draw(c)              # it runs along the edge, in front of everybody
+	for p in _many():
 		var k: Dictionary = s.k[p]
 		if k.st == "gone":
 			continue
 		var l := line(k)
-		if s.stop > 0 and s.cut.by == 1 - p:      # the line bends under the blow and shines
+		if s.stop > 0 and s.cut.of == p:      # the line bends under the blow and shines
 			for i in l.size():
 				var near := 1.0 - minf(absf(i - s.cut.i) / 5.0, 1.0)
-				l[i] += Vector2(s.k[1 - p].v) * near * (7 - s.stop) * 0.22
+				l[i] += Vector2(s.k[s.cut.by].v) * near * (7 - s.stop) * 0.22
 			c.draw_polyline(l, Color("ff3b52"), 9)
 			c.draw_polyline(l, Color.WHITE, 5)
 		else:
 			c.draw_polyline(l, Kit.INK, 6.5)
-			c.draw_polyline(l, PAPER[p].lightened(0.45), 3.2)
+			c.draw_polyline(l, PAPER[p].lightened(0.45) if s.players < 3 else PAPER[p].lightened(0.12), 3.2)
+			if k.safe > 0 and (s.t / 5) % 2 == 0:      # just back: nobody can cut it yet
+				c.draw_polyline(l, Color.WHITE, 4)
 	for l: Dictionary in s.lost:
 		_kite_draw(c, l.at, l.a, l.p, 0.96 if l.st != "caught" else lerpf(0.96, 0.5, Kit.ease_io(Kit.span(l.t, 6, 30))), 0.0, true)
 		if l.st == "fall" and l.t > 20:          # come and take it
 			var r: float = 44.0 + 5.0 * sin(l.t * 0.25)
 			for i in 6:
 				c.draw_arc(l.at, r, i * TAU / 6 + l.t * 0.04, i * TAU / 6 + l.t * 0.04 + 0.55, 5, Color("ffe14d"), 4)
-	for p in 2:
+	for p in _many():
 		var k: Dictionary = s.k[p]
 		if k.st == "gone":
 			continue
@@ -510,9 +631,14 @@ func draw(c: CanvasItem) -> void:
 		var beat: float = 1.0 + 0.16 * Kit.swell(Kit.span(s.t, k.won, k.won + 14)) if k.won > 0 else 1.0
 		_kite_draw(c, k.at, k.a, p, beat, glow)
 	for q: Dictionary in s.pops:
-		Kit.burst(c, q.at, q.t, 74.0 if q.n > 0 else 44.0, SIGN[0] if q.p == 0 else Color("ffb35c"), int(q.at.x))
+		Kit.burst(c, q.at, q.t, 74.0 if q.n > 0 else 44.0, SIGN[0] if q.p == 0 else Color("ffb35c") if q.p == 1 else PAPER[q.p].lightened(0.3), int(q.at.x))
 		if q.n > 0:
 			Kit.text(c, str(q.n), Vector2(q.at.x, q.at.y - 24 - 38 * Kit.ease_out(Kit.span(q.t, 0, 14))), 26 if q.n < 200 else 38, Color(PAPER[q.p].lightened(0.5), 1.0 - Kit.span(q.t, 34, 45)))
+
+	if s.players > 2 and s.t < 100:                # everybody finds his own place first
+		for p in s.players:
+			var tip := feet(p) + Vector2(0, -192.0 - 6.0 * absf(sin(s.t * 0.12)))
+			Kit.shape(c, PackedVector2Array([tip, tip + Vector2(-14, -21), tip + Vector2(14, -21)]), PAPER[p])
 
 func _sky(c: CanvasItem, late: float) -> void:
 	# a haze over the arches: the kites are the bright thing
@@ -613,7 +739,37 @@ func _washing(c: CanvasItem) -> void:
 		else:
 			Kit.shape(c, PackedVector2Array([top + Vector2(-w, 0), top + Vector2(w, 0), top + Vector2(w + push, h + 6), top + Vector2(push * 1.1, h + 2), top + Vector2(-w + push, h + 6)]), col, 2.5)
 
+## One roof of three or four: as wide as its share of the street, with a low wall to the next one.
+func _roof_of_many(c: CanvasItem, p: int) -> void:
+	var w := Kit.W / float(s.players)
+	var x := w * _place(p)
+	var wall: Color = [Color("c8674a"), Color("4f98a6"), Color("c99a3f"), Color("7f9a58")][_place(p)]
+	c.draw_rect(Rect2(x, 432, w, 120), Kit.INK)
+	c.draw_rect(Rect2(x + 2, 435, w - 4, 40), Color("cbb9a4"))
+	for i in 4:
+		c.draw_line(Vector2(x + 24 + i * w * 0.24, 436), Vector2(x + 14 + i * w * 0.25, 474), Color("a8947f"), 2)
+	c.draw_rect(Rect2(x + 2, 474, w - 4, 70), wall)
+	c.draw_rect(Rect2(x + 2, 474, w - 4, 6), PAPER[p])           # the edge of the roof has the colour of its owner
+	for i in 18:
+		if Kit.noise(i + _place(p) * 50) > 0.45:
+			var bx := x + 6 + (i % 6) * (w - 44.0) / 5.4 + (i / 6 % 2) * 12
+			c.draw_rect(Rect2(bx, 487 + (i / 6) * 17, 30, 13), wall.darkened(0.16 + 0.1 * Kit.noise(i)))
+	if _place(p) > 0:
+		c.draw_rect(Rect2(x - 7, 422, 14, 56), Kit.INK)
+		c.draw_rect(Rect2(x - 4, 425, 8, 50), Color("b7a48e"))
+	if _place(p) == 0 or _place(p) == s.players - 1:
+		_tank(c, Vector2(30 if _place(p) == 0 else 930, 446), 1.1)
+	var row := int((w - 30.0) / 30.0)
+	for i in mini(s.loot[p].size(), row * 2):
+		var at := Vector2(x + 26 + i % row * 30, 494 + i / row * 28)
+		var of: int = s.loot[p][i]
+		Kit.shape(c, PackedVector2Array([at + Vector2(0, -13), at + Vector2(12, -2), at + Vector2(0, 13), at + Vector2(-12, -2)]), PAPER[of], 3)
+		c.draw_line(at + Vector2(0, -11), at + Vector2(0, 11), SIGN[of], 3)
+
 func _roof(c: CanvasItem, p: int) -> void:
+	if s.players > 2:
+		_roof_of_many(c, p)
+		return
 	var x := -10.0 if p == 0 else 650.0
 	var wall := Color("c8674a") if p == 0 else Color("4f98a6")
 	c.draw_rect(Rect2(x - 3, 432, 326, 120), Kit.INK)
@@ -637,13 +793,13 @@ func _roof(c: CanvasItem, p: int) -> void:
 
 func _person(c: CanvasItem, p: int) -> void:
 	var k: Dictionary = s.k[p]
-	var at: Vector2 = FEET[p]
-	var dir := 1.0 if p == 0 else -1.0
+	var at: Vector2 = feet(p)
+	var dir := _dir(p)
 	var steer: Vector2 = k.steer
 	var pose := Figure.stand(s.t, p)
 	var mood := "calm"
 	var tilt := 0.0
-	var hold := Vector2((HAND[p].x - at.x) * dir, at.y - HAND[p].y)   # the hand that has the line
+	var hold := Vector2((hand(p).x - at.x) * dir, at.y - hand(p).y)   # the hand that has the line
 	var back := -steer.x * dir
 	pose.hip += Vector2(-7 * absf(steer.y) + 5 * back, -5 * absf(steer.x) - 5 * absf(steer.y))
 	pose.chest += Vector2(-9 + 12 * back - 7 * k.tug, -4 * absf(steer.y))
@@ -668,9 +824,8 @@ func _person(c: CanvasItem, p: int) -> void:
 		mood = "happy"
 		pose.hand_b = pose.hand_b.lerp(Vector2(-20, 176 + 8 * sin(s.t * 0.4)), Kit.swell(Kit.span(s.t - k.won, 0, 50)))
 	if s.t >= PLAY:
-		var w := winner()
 		var u := Kit.ease_io(Kit.span(s.t, PLAY, PLAY + 16))
-		if w == p or w < 0:
+		if not _lost_it(p):
 			var hop := absf(sin((s.t - PLAY) * 0.13)) * u
 			at.y -= 16 * hop
 			var joy := Figure.stand(s.t, p)
@@ -695,7 +850,7 @@ func _person(c: CanvasItem, p: int) -> void:
 			var sit := {"hip": Vector2(-14, 19 + bounce), "chest": Vector2(-19, 68 + bounce), "head": Vector2(-15, 97 + bounce),
 				"hand_a": Vector2(20, 60), "hand_b": Vector2(-46, 14), "foot_a": Vector2(62, 9), "foot_b": Vector2(50, 9)}
 			pose = Figure.between(pose, sit, down)
-	Kit.shadow(c, Vector2(FEET[p]) + Vector2(0, 4), 84, FEET[p].y - at.y)
+	Kit.shadow(c, Vector2(feet(p)) + Vector2(0, 4), 84, feet(p).y - at.y)
 	Figure.person(c, at, dir, pose, p, mood, s.t, tilt, s.feel * dir)
 	# the reel
 	var r := at + Vector2(pose.hand_b.x * dir, -pose.hand_b.y).rotated(tilt)
@@ -752,6 +907,10 @@ func _paper_kite(c: CanvasItem, at: Vector2, a: float, p: int, size: float, glow
 	var out: PackedVector2Array
 	if p == 0:
 		out = PackedVector2Array([Vector2(-18, -34), Vector2(18, -34), Vector2(33, -12), Vector2(0, 34), Vector2(-33, -12)])
+	elif p == 2:      # the third: six sides and a moon
+		out = PackedVector2Array([Vector2(-20, -33), Vector2(20, -33), Vector2(36, 0), Vector2(20, 32), Vector2(-20, 32), Vector2(-36, 0)])
+	elif p == 3:      # the fourth: a swallow with bent wings
+		out = PackedVector2Array([Vector2(0, -36), Vector2(40, -20), Vector2(24, 4), Vector2(0, 34), Vector2(-24, 4), Vector2(-40, -20)])
 	else:
 		out = PackedVector2Array([Vector2(0, -38), Vector2(37, -4), Vector2(0, 33), Vector2(-37, -4)])
 	if glow > 0.0:
@@ -766,6 +925,15 @@ func _paper_kite(c: CanvasItem, at: Vector2, a: float, p: int, size: float, glow
 		for i in 8:
 			var d := Vector2.from_angle(i * TAU / 8 + 0.2)
 			c.draw_line(Vector2(0, -11) + d * 15, Vector2(0, -11) + d * 20, Color("ffe14d"), 3)
+	elif p == 2:
+		c.draw_colored_polygon(PackedVector2Array([Vector2(0, -33), Vector2(20, -33), Vector2(36, 0), Vector2(20, 32), Vector2(0, 32)]), col.darkened(0.18))
+		c.draw_circle(Vector2(0, -2), 17, Color("fff4c8"))
+		c.draw_circle(Vector2(8, -7), 13.5, col.darkened(0.1))
+	elif p == 3:
+		c.draw_colored_polygon(PackedVector2Array([Vector2(0, -36), Vector2(40, -20), Vector2(24, 4), Vector2(0, 34)]), col.darkened(0.16))
+		for i in 2:
+			var y := -14.0 + i * 15.0
+			c.draw_polyline(PackedVector2Array([Vector2(-26 + i * 9, y - 6), Vector2(0, y + 5), Vector2(26 - i * 9, y - 6)]), Color("fff4dc"), 6)
 	else:
 		c.draw_colored_polygon(PackedVector2Array([Vector2(0, -38), Vector2(37, -4), Vector2(0, 33)]), col.darkened(0.14))
 		c.draw_colored_polygon(PackedVector2Array([Vector2(-37, -4), Vector2(-25, -15), Vector2(25, -15), Vector2(37, -4), Vector2(26, 7), Vector2(-26, 7)]), Color("fff4dc"))

@@ -87,3 +87,22 @@ Keep the kites higher by default so the people stay clear, and a sharper bot for
 ## Repairs (nice to have)
 
 - A kite cut near the end now comes back for the winner (`piece.gd` 138, 139): after the bell the winner's lost kite rises again 24 ticks after the cut (74 before the bell, as before); the loser's does not. Leader's kite forced cut 1 to 60 ticks before the bell, 20 matches each: winner without a kite at the end of the ending 16 or 17 of 20 before, 0 of 20 after; longest stretch of the ending without a kite 171 ticks before, 25 after. Bots, 60 matches: winner kiteless in the ending 2 (1p) and 7 (2p) before, 0 and 2 after (at most 25 ticks).
+
+## Three and four
+
+Everybody against everybody: one roof each, one kite each, and any kite can cut any other.
+
+- **Who is who.** Two new kites: a violet one with a moon, a pink swallow. The line and the edge of the roof have the colour of their
+  owner; an arrow in that colour stands over each head at the start; the kites start at different heights. The little kites on the
+  wall have the colour of whoever lost them, so everybody sees who took what from whom.
+- **Fair.** Places turn with each game. Whose dive is looked at first turns with every tick. A kite that has just come back cannot be
+  cut for 50 ticks (its line blinks white). Two kites in the same air push each other away softly, so none hides another; a dive
+  goes through. Nobody waits longer than the two seconds until his new kite is up.
+- **The end.** The kite of the winner loops (two winners: both). Every loser gets his own kite on the head and sits down.
+- **Wins by place**, games of the bot, a tie counts for all. In `check` (24 games): three 13, 8, 5; four 6, 7, 8, 7. In 80 other games:
+  three 26, 33, 27; four 22, 16, 24, 24.
+- **One and two did not change.** `check` before and after: 29.3 s and 29.4 s, bot 1400, standing still 0. Twelve games each with one and
+  with two, bots and random buttons, compared tick by tick with the old piece (chance, points, sounds): identical.
+
+Weak points: with four there are moments when three lines cross over the middle and one has to follow the colour to know whose they are. The sad
+face of a cut player is behind the arm. The bots were watched on film; nobody has played it by hand with four.
