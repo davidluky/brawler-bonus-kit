@@ -1,0 +1,36 @@
+{
+ "city": "porto_alegre",
+ "panel": 3,
+ "defects": [
+  {
+   "kind": "seam",
+   "box": [
+    0,
+    519,
+    400,
+    205
+   ],
+   "what": "the road between the tram and the stairs square lay mirrored around the seam, with a purple stain; one run of clean road"
+  },
+  {
+   "kind": "other",
+   "box": [
+    0,
+    531,
+    410,
+    32
+   ],
+   "what": "the tram rails faded away before the seam and came back after it; they run the whole way"
+  },
+  {
+   "kind": "other",
+   "box": [
+    0,
+    0,
+    60,
+    13
+   ],
+   "what": "the top rows of the sky were stretched into upright stripes"
+  }
+ ]
+}

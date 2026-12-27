@@ -1,0 +1,96 @@
+{
+ "city": "porto_alegre",
+ "panel": 2,
+ "defects": [
+  {
+   "kind": "faded double",
+   "box": [
+    0,
+    0,
+    239,
+    519
+   ],
+   "what": "the two panels lay half transparent and mirrored over each other (80 px each way): ghost branch in the sky, ghost foot of a lamp post, faded flowers and wall; solved back to the two clean drawings. The branch now comes out of the crown of the green tree, whose leaves close the seam; the low wall ends in a pillar"
+  },
+  {
+   "kind": "faded double",
+   "box": [
+    0,
+    519,
+    284,
+    205
+   ],
+   "what": "the road of the two panels lay mirrored over each other; solved back to one run"
+  },
+  {
+   "kind": "wrong light",
+   "box": [
+    0,
+    0,
+    391,
+    724
+   ],
+   "what": "everything turned grey and blue towards the seam and warm again after it; the light now changes gradually"
+  },
+  {
+   "kind": "seam",
+   "box": [
+    1780,
+    519,
+    392,
+    205
+   ],
+   "what": "the road between the tram and the stairs square lay mirrored around the seam, with a purple stain; one run of clean road"
+  },
+  {
+   "kind": "other",
+   "box": [
+    1770,
+    531,
+    402,
+    32
+   ],
+   "what": "the tram rails faded away before the seam and came back after it; they run the whole way"
+  },
+  {
+   "kind": "other",
+   "box": [
+    0,
+    531,
+    284,
+    32
+   ],
+   "what": "the tram rails began out of nothing at the end of the park; they now run along the whole street"
+  },
+  {
+   "kind": "other",
+   "box": [
+    0,
+    566,
+    325,
+    158
+   ],
+   "what": "the same pattern of dots on the road"
+  },
+  {
+   "kind": "other",
+   "box": [
+    1800,
+    0,
+    372,
+    13
+   ],
+   "what": "the top rows of the sky were stretched into upright stripes"
+  },
+  {
+   "kind": "faded double",
+   "box": [
+    1813,
+    218,
+    11,
+    154
+   ],
+   "what": "a pale green haze in front of the tram and on the wall where the market ends; the yellow wall now begins with its own corner"
+  }
+ ]
+}
