@@ -71,7 +71,8 @@ func tick(_inputs: Array) -> void:
 	if s.lit_n < n and t == s.next_light:
 		s.lit[s.lit_n] = t
 		s.lit_n += 1
-		play("match")
+		if not light:              # the light version has them all lit from the start
+			play("match")
 		if s.lit_n < n:
 			var gap: float = SPOTS[s.lit_n] - SPOTS[s.lit_n - 1]
 			s.next_light = t + rand_int(30, 40) + (24 if gap > 150.0 else 0)
@@ -143,7 +144,8 @@ func _swing(k: int, t: float) -> float:
 		var om := 0.084 + 0.022 * Kit.noise(k + 7)
 		a += dir * amp * (sin(om * age) * exp(-age / 80.0) + 0.3 * Kit.swell(Kit.span(age, 0.0, 120.0)))
 	var lit_age := t - _lit_tick(k)
-	if lit_age >= 0.0 and lit_age < 120.0:          # touched by the pole: a small tremble
+	var again: bool = k == s.out_k and t >= s.relit
+	if lit_age >= 0.0 and lit_age < 120.0 and (again or not light):          # touched by the pole: a small tremble
 		a += 0.07 * exp(-lit_age / 13.0) * sin(lit_age * 0.55)
 	return a
 
