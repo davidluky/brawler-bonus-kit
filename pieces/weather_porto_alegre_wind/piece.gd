@@ -17,7 +17,7 @@ extends "res://kit/piece.gd"
 ## 3.9 s  the scarf is caught: it wraps around the top rail at a post, its end beats in the wind for two seconds and a bit,
 ##        then it comes loose, jumps up and swims on.
 ## later  more travellers, more gusts; now and then one leaf passes low in front of the fighters, with low dust.
-## The light version: the veil, fewer clouds and dust, the waves, the birds and one traveller at a time.
+## The light version: the veil, fewer clouds and dust, the waves, the birds and the travellers.
 ## Nothing large crosses a fighter: everything that travels goes along the back of the street, behind them.
 const END_X := 1580.0          # a traveller is gone after this x of the world
 const RAIL_Y := 296.0          # the top rail of the railing in the painting
@@ -27,7 +27,7 @@ const SUN := Vector2(48, 205)
 const CHIMNEY := Vector2(733, 13)
 ## Long clouds: x where it begins in the world, y of its middle, length, thickness.
 const CLOUDS: Array[Vector4] = [Vector4(-120, 54, 560, 15), Vector4(520, 90, 680, 12), Vector4(1150, 36, 500, 10),
-	Vector4(260, 146, 400, 11), Vector4(1600, 112, 600, 13), Vector4(900, 68, 360, 8)]
+	Vector4(260, 104, 400, 11), Vector4(1600, 24, 600, 13), Vector4(900, 68, 360, 8)]
 const CLOUD_SPEED: Array[float] = [1.0, 0.78, 1.18, 0.66, 0.9, 1.05]
 ## Palms and round trees of the painting: x, y of the crown, size.
 const CROWNS: Array[Vector3] = [Vector3(912, 152, 1.0), Vector3(812, 180, 0.7), Vector3(332, 207, 0.5), Vector3(378, 212, 0.45),
@@ -283,13 +283,37 @@ func _move_leaf(now: int) -> void:
 
 ## Where the painting shows sky above this x of the painting: the lowest y a cloud may reach.
 func _ceiling(px: float) -> float:
-	if px >= 713.0 and px <= 753.0:
-		return 9.0          # the chimney
 	if px >= 856.0:
 		return 114.0        # the big palm
 	if px >= 394.0:
 		return 121.0        # the roofs
 	return 194.0
+
+## A piece of cloud that passes behind the chimney: what the bricks cover is left out, along their real outline.
+func _behind(c: CanvasItem, wx: float, w: float, y0: float, y1: float, col: Color) -> void:
+	if y1 <= y0:
+		return
+	if absf(_paint_x(wx) - 732.0) > 24.0:
+		c.draw_rect(Rect2(wx - view_x, y0, w, y1 - y0), col)
+		return
+	var above := minf(y1, 11.0)           # above the mouth of the chimney
+	if above > y0:
+		c.draw_rect(Rect2(wx - view_x, y0, w, above - y0), col)
+		y0 = above
+		if y1 <= y0:
+			return
+	var y := (y0 + y1) * 0.5
+	var a := 720.0 if y < 25.0 else lerpf(722.0, 717.5, y / 200.0)
+	var b := 744.0 if y < 25.0 else lerpf(742.0, 747.5, y / 200.0)
+	if wx >= 960.0:
+		var was := a
+		a = 1920.0 - b
+		b = 1920.0 - was
+	if wx < a:
+		c.draw_rect(Rect2(wx - view_x, y0, minf(w, a - wx), y1 - y0), col)
+	if wx + w > b:
+		var from := maxf(wx, b)
+		c.draw_rect(Rect2(from - view_x, y0, wx + w - from, y1 - y0), col)
 
 func _paint_x(wx: float) -> float:
 	return wx if wx < 960.0 else 1920.0 - wx
@@ -329,21 +353,24 @@ func _clouds(c: CanvasItem) -> void:
 				continue
 			var u := float(j) / cols
 			var n := i * 300 + j
-			var body := pow(sin(u * PI), 0.5) * (0.75 + 0.25 * sin(u * 13.0 + i * 1.7))
+			var body := pow(sin(u * PI), 0.6) * (0.75 + 0.25 * sin(u * 13.0 + i * 1.7))
 			var th := cl.w * 1.7 * body
-			var top := cl.y - th * 0.55 + 2.5 * sin(u * 9.0 + i * 2.0)
-			var bottom := cl.y + th * 0.45
+			var lump := absf(sin(u * cl.z * 0.043 + i * 2.1)) * 0.65 + absf(sin(u * cl.z * 0.101 + i)) * 0.35      # round backs, long and short
+			var top := cl.y - th * (0.3 + 0.42 * lump) + 2.5 * sin(u * 9.0 + i * 2.0)
+			var bottom := cl.y + th * 0.42
 			var ceil_y := _ceiling(_paint_x(wx + step * 0.5))
 			var low := minf(bottom, ceil_y)
 			if low - top < 1.0:
 				continue
 			if not light:
-				c.draw_rect(Rect2(sx, top - 3.0, step, minf(low - top + 6.0, ceil_y - top + 3.0)), Color(0.88, 0.92, 1.0, 0.22))
-			c.draw_rect(Rect2(sx, top, step, low - top), Color(0.93, 0.95, 1.0, 0.78))
-			if not light:
-				c.draw_rect(Rect2(sx, top, step, minf(2.0, low - top)), Color(1, 1, 1, 0.7 + 0.25 * Kit.noise(n)))
-				if bottom <= ceil_y and th > 8.0:
-					c.draw_rect(Rect2(sx, bottom - 4.0, step, 4.0), Color(0.6, 0.66, 0.86, 0.75))
+				_behind(c, wx, step, top - 3.0, top, Color(0.88, 0.92, 1.0, 0.25))
+				_behind(c, wx, step, low, minf(bottom + 3.0, ceil_y), Color(0.7, 0.76, 0.93, 0.25))
+			# three tones: lit back, body, and a belly that is deepest under each lump
+			var mid := minf(top + th * (0.2 + 0.2 * lump), low)
+			var belly := clampf(bottom - th * (0.22 + 0.3 * lump), mid, low)
+			_behind(c, wx, step, top, mid, Color(0.98, 0.99, 1.0, 0.86))
+			_behind(c, wx, step, mid, belly, Color(0.85, 0.89, 0.98, 0.82))
+			_behind(c, wx, step, belly, low, Color(0.62, 0.68, 0.88, 0.8))
 
 func _smoke(c: CanvasItem) -> void:
 	var smoke: float = s.smoke
@@ -785,10 +812,6 @@ func draw(c: CanvasItem) -> void:
 		_lawn(c)
 	_dust(c, 348.0, 468.0, 14 if light else 38, 0)
 	_sheet(c)
-	if light:                       # one traveller at a time
-		if s.trav.size() > 0:
-			_one(c, s.trav[0])
-		return
 	var order: Array = s.trav.duplicate()
 	order.sort_custom(func(p: Dictionary, q: Dictionary) -> bool: return float(p.y) < float(q.y))
 	for tr: Dictionary in order:
