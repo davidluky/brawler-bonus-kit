@@ -95,3 +95,13 @@ blowhole, and a rarer bow in phase 3.
 - **hurt**: freezes 3 ticks, leans away, the coat tails and the hat swing late
 - **dolphin**: pink river dolphin: big round melon, long beak, wide flipper, low ridge, flukes; wears the straw hat
 - **defeat**: staggers 24, the suit falls empty in a heap with the hat on top, a dolphin wriggles out, slides away, waves its tail, slides off, 250
+
+## Third round of repairs (cards/repairs_3.md)
+
+1. Knocking the hat off during the dance also ends its blow. *Proof:* 20 of 20 (before, the blow stayed alive 20 of 20 times).
+2. With no room behind the hero he now glides there backwards, so that his heel points at the hero and at the red floor. *Proof:* 99 dances of the bot fights, 0 kicks to the wrong side (before 17).
+3. After 5 seconds without his hat, a trickle of water brings it to his feet and it can no longer be kicked away. *Proof:* a hat always kept out of his reach: he has it back after 316 ticks (before: never in 3000).
+4. When he turns he never gets thinner than half (the note of `cuca`).
+
+The bot wins 15 and 15 of 24, as before. Weak point: the trickle is made of the small step ripples only; it could be a real little wave.
+`check` GREEN, film looked at (one picture every 3 seconds). Not played by hand, sounds not listened to.

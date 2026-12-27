@@ -39,6 +39,7 @@ const CANE := Color("cfa95e")
 const WATER := Color("23596f")
 const WATER_LIGHT := Color("74d4d6")
 const GLOW := Color("ffb44f")
+const LONG := 300         # ticks without the hat, then it comes back to him by itself
 const MIST := Color(0.92, 0.95, 1.0)
 
 func info() -> Dictionary:
@@ -64,6 +65,7 @@ func start() -> void:
 	s.last = {}
 	s.from = {}
 	s.chain = 0
+	s.bare = 0          # ticks without his hat
 	s.wait_phase = 0
 	s.move = {}
 	s.river = []
@@ -211,6 +213,12 @@ func boss_tick() -> void:
 			if b.t % 40 == 20:
 				play("puff")
 				_fx("mist", b.x + b.dir * 6.0, b.y - 218.0)
+			if s.bare >= LONG and hat.st == "floor":        # long enough: a trickle of water brings it to his feet
+				hat.vx = 0.0
+				hat.x = move_toward(hat.x, b.x + b.dir * 20.0, 12.0)
+				hat.y = move_toward(hat.y, b.y, 4.0)
+				if s.bare % 5 == 0:
+					_fx("step", hat.x, hat.y)
 			if b.t > 24 and hat.st == "floor":
 				var gap: float = hat.x - b.x
 				b.dir = 1 if gap > 0.0 else -1
@@ -333,6 +341,7 @@ func _choose(h: Dictionary) -> void:
 			var land: float = tx + b.dir * 82.0
 			if land < 70.0 or land > 890.0:
 				land = tx - b.dir * 92.0
+				b.dir = -b.dir                    # no room behind the hero: he glides there backwards, his heel towards the hero
 			s.move = {"x0": b.x, "y0": b.y, "x1": land, "y1": h.y}
 			strike("dance", tx, h.y)
 		"splash":
@@ -453,6 +462,7 @@ func _world() -> void:
 	if s.phase >= 2 and s.t % 150 == 0:
 		_puddle(rand_float(90, 870), rand_float(370, 474), rand_float(36, 52))
 	var hat: Dictionary = s.hat
+	s.bare = s.bare + 1 if b.st == "bare" else 0
 	hat.t += 1
 	if hat.st == "fly":
 		hat.x = clampf(hat.x + hat.vx, 34.0, 926.0)
@@ -474,7 +484,7 @@ func _world() -> void:
 		hat.x = clampf(hat.x + hat.vx, 34.0, 926.0)
 		hat.vx *= 0.9
 		for h in s.heroes:
-			if Hero.touches(h, hat, hat.x, hat.y, 26.0, 0.0, 40.0) != "":
+			if s.bare < LONG and Hero.touches(h, hat, hat.x, hat.y, 26.0, 0.0, 40.0) != "":
 				hat.vx = h.dir * 7.0
 				play("plop")
 				_fx("hit", hat.x, hat.y - 14.0)
@@ -523,7 +533,7 @@ func _knock(h: Dictionary, at: Vector2, z: float) -> void:
 	_fx("hit", at.x, at.y - z)
 	var b: Dictionary = s.boss
 	if b.st in ["idle", "cane", "bow", "hat", "dance", "phase"]:
-		s.strikes = s.strikes.filter(func(k): return k.name != "bow" and k.name != "cane")
+		s.strikes = s.strikes.filter(func(k): return not k.name in ["bow", "cane", "dance"])   # no blow without its body
 		_to("bare")
 		b.z = 0.0
 
@@ -816,8 +826,8 @@ func _boss(c: CanvasItem, b: Dictionary) -> void:
 	Kit.shadow(c, at, 130, maxf(b.z, 0.0))
 	p.lean -= maxf(b.flash - 1, 0.0) * 2.6
 	var face: float = (b.dir if s.over != "" else s.face) * p.spin
-	if absf(face) < 0.2:
-		face = 0.2 if face >= 0.0 else -0.2
+	if absf(face) < 0.5:              # never thinner than half
+		face = 0.5 if face >= 0.0 else -0.5
 	c.draw_set_transform(at - Vector2(0, maxf(b.z, 0.0)), 0.0, Vector2(face, 1.0))
 	_man(c, b, p, _hat_on_body(b), true)
 	c.draw_set_transform(Vector2.ZERO)
@@ -1153,7 +1163,7 @@ func _splash_draw(c: CanvasItem, b: Dictionary) -> void:
 		var surface := Vector2(m.x0, m.y0)
 		var k := 1.0 - Kit.ease_in(Kit.span(t, 12, 24))
 		var p := _now(b)
-		var face: float = s.face
+		var face: float = maxf(absf(s.face), 0.5) * (1.0 if s.face >= 0.0 else -1.0)
 		c.draw_set_transform(surface - Vector2(0, 236.0 * k), 0.0, Vector2(face, -k))
 		_man(c, b, p, true, true)
 		c.draw_set_transform(Vector2.ZERO)
