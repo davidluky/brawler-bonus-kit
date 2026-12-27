@@ -24,8 +24,9 @@ extends "res://kit/piece.gd"
 ## Each round won tips the motor a little toward the leader's bull, so the one behind gets a calmer ride next time.
 const MOUNT := 60
 const RIDE := 380
+const EXTRA := 28        # level at the bell: the bulls go wild and they ride on this long
 const AFTER := 120
-const ENDING := 160
+const ENDING := 150
 const LAST := 1230       # the ending lasts at least until this tick
 const BX := [250.0, 710.0]
 const FY := 452.0        # the middle of each mattress, on the floor
@@ -65,12 +66,14 @@ func start() -> void:
 	s.wins = [0, 0]
 	s.pts = [0, 0]          # points of riding, all rounds
 	s.rpts = [0, 0]         # points of riding, this round
+	s.good = [0, 0]         # turns answered with the right lean, this round
 	s.rival = 0
 	s.share = 0.5           # the part of the motor that goes to bull 1
 	s.power = 0.0
 	s.spin = 0.0
 	s.winner = -1
 	s.champ = -1
+	s.wild = 0.0            # 0 to 1: level at the bell, so the bulls go wild until one falls
 	s.ring = 99             # ticks since the bell rang
 	s.luck = rand_int(0, 9999)
 	s.char = [rand_int(0, 99999), rand_int(0, 99999)]   # who is quick and who is careless: by chance, never by seat
@@ -179,6 +182,14 @@ func _ride(keys: Array) -> void:
 	var u: float = float(s.pt) / RIDE
 	var total: float = 0.85 + 2.2 * u * u
 	s.power = total
+	var level: bool = s.pt >= RIDE and s.r[0].on and s.r[1].on and s.rpts[0] == s.rpts[1]
+	if level and s.wild == 0.0:
+		_bell()
+		for b in s.b:
+			b.mad = 30
+			b.next = mini(b.next, 1)      # one more turn comes for each, at once
+	s.wild = move_toward(s.wild, 1.0 if level else 0.0, 0.1)
+	s.power += s.wild
 	s.share = move_toward(s.share, 0.5 + 0.13 * (s.wins[1] - s.wins[0]), 0.0006)
 	for i in 2:
 		var b: Dictionary = s.b[i]
@@ -214,7 +225,7 @@ func _ride(keys: Array) -> void:
 			b.next -= 1
 			if b.next <= 0:
 				b.dir = 1 if rand_int(0, 1) == 1 else -1
-				b.wlen = int(round(lerpf(WARN_MAX, WARN_MIN, fc)))
+				b.wlen = int(round(lerpf(WARN_MAX, WARN_MIN, fc))) if s.wild == 0.0 else 20
 				b.warn = b.wlen
 				b.count += 1
 				play("creak")
@@ -235,8 +246,11 @@ func _ride(keys: Array) -> void:
 		if r.hand:
 			imp *= 1.35
 		var g: int = grades[n]
+		if g != 1:      # the wild part is hard on whoever does not answer the turn
+			imp *= 1.0 + 2.5 * s.wild
 		if g == 1:
 			imp *= 0.25
+			s.good[i] += 1
 			s.share += 0.065 if i == 0 else -0.065
 			s.bolts.append({"to": 1 - i, "t": 0})
 			r.grin = 30
@@ -253,7 +267,7 @@ func _ride(keys: Array) -> void:
 		b.vroll += d * 0.05 * (0.6 + fc)
 		b.vshift += d * 4.5 * (0.6 + fc)
 		b.vlift -= 3.5 * (0.6 + fc)
-		b.next = rand_int(int(lerpf(66, 24, fc)), int(lerpf(96, 44, fc)))
+		b.next = int(rand_int(int(lerpf(66, 24, fc)), int(lerpf(96, 44, fc))) * (1.0 - 0.6 * s.wild))
 		play("whip")
 		s.puffs.append({"x": BX[i] + d * 30.0, "y": FY - 6.0, "t": 0, "vx": d * 1.4, "size": 14.0, "col": 0})
 	s.share = clampf(s.share, 0.25, 0.75)
@@ -264,11 +278,16 @@ func _ride(keys: Array) -> void:
 		if not s.r[i].on:
 			off.append(i)
 	if off.size() == 2:
-		_close(_more_points(), true)
+		var w := _more_points()
+		_close(w if w >= 0 else _better(), true)
 	elif off.size() == 1:
 		_close(1 - int(off[0]), true)
 	elif s.pt >= RIDE:
-		_close(_more_points(), false)
+		var w := _more_points()
+		if w < 0 and s.pt >= RIDE + EXTRA:     # still level after the wild part: the worse rider slides off
+			w = _better()
+		if w >= 0:
+			_close(w, false)
 
 func _calm(b: Dictionary) -> float:
 	return clampf(float(b.fury) / 2.2, 0.0, 1.0)
@@ -277,6 +296,13 @@ func _more_points() -> int:
 	if s.rpts[0] == s.rpts[1]:
 		return -1
 	return 0 if s.rpts[0] > s.rpts[1] else 1
+
+## Level in points: whoever answered more turns, then whoever sits straighter, then a coin.
+func _better() -> int:
+	if s.good[0] != s.good[1]:
+		return 0 if s.good[0] > s.good[1] else 1
+	var d: float = absf(s.r[0].bal) - absf(s.r[1].bal)
+	return 1 if d > 0.0 else 0 if d < 0.0 else rand_int(0, 1)
 
 func _balance(i: int, forced: bool) -> void:
 	var r: Dictionary = s.r[i]
@@ -376,6 +402,9 @@ func _after() -> void:
 		var done: bool = s.round == 3 or s.wins[0] == 2 or s.wins[1] == 2
 		if done:
 			_phase("end")
+			for r in s.r:      # nobody carries the slide of the last round into the end: the champion stays up
+				r.push = false
+				r.sliding = false
 			s.champ = -1 if points(0) == points(1) else 0 if points(0) > points(1) else 1
 			if s.champ >= 0:
 				var loser: Dictionary = s.r[1 - s.champ]
@@ -392,6 +421,8 @@ func _after() -> void:
 func _reset_round() -> void:
 	s.share = 0.5 + 0.13 * (s.wins[1] - s.wins[0])   # the motor leans toward whoever leads: the round behind is easier
 	s.rpts = [0, 0]
+	s.good = [0, 0]
+	s.wild = 0.0
 	s.winner = -1
 	for i in 2:
 		var r: Dictionary = s.r[i]
