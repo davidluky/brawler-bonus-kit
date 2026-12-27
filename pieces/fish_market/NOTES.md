@@ -63,6 +63,15 @@ harbour set has no market stall, seller, cat or loose fish, so all of those are 
 12. The moment to show a friend: about 9.4 s, the cat jumps on a passing ice box and rides it, sitting up, past the
     fighters; or the last second, the cat enthroned on the tuna while five people cheer.
 
+## Third round of repairs (cards/repairs_3.md)
+
+- The freeze of a blow could skip the call of the tuna, her throw and the party. They now ask for "that tick or later, once".
+  Proof: 20 games with a freeze forced on those very ticks, the tuna and the cheer came in 20.
+- A crate broken while the other seller steps or winds up no longer cancels the throw: the fish or the crate goes first, then
+  the seller is sad. Proof: 20 of 20 thrown, sad after it, and no crate left "ready" in the street.
+- Both hit the same fish (or crate) on the same tick: they take turns, and the first turn is drawn by lot. Proof: 10 such
+  ticks, 5 fish each.
+
 ## Weak points
 
 - I did not play it with a keyboard. I looked at eight films (one and two players, plus one test film with a bot that
