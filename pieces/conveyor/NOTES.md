@@ -81,3 +81,10 @@ with a real saucer pattern and steam that curls.
 ## Repairs (nice to have)
 
 - Standing still made about 450 points from whole sacks (`piece.gd` 191): a whole sack now pays its 50 only to a side that worked, that is, broke a crate on its belt and let no crate fall on the pallet since (`s.worked`, set at the crash, cleared at `_crush`; alone there is one flag, as there is one score). Proof, 30 seeds: standing still 1p 350 to 550 (median 450), now 0; 2p 800 to 1050, now 0. Bots 1p median 2940, now 2890; 2p median 5430, the same.
+
+## Third round of repairs (cards/repairs_3.md)
+
+The sack leans to the side of its wobble again: one sign in `look.gd`.
+
+Weak point: the sign comes from the card and from reading the code; in the film, at one picture every 3 seconds, the lean is too small to judge.
+`check` GREEN, film looked at (one picture every 3 seconds). Not played by hand, sounds not listened to.
