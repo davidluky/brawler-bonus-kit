@@ -49,7 +49,7 @@ func info() -> Dictionary:
 	return {"kind": "boss", "title": "Matinta", "city": "salvador", "seconds": 99, "intro": 132, "outro": 400}
 
 func start() -> void:
-	s.boss = {"x": 1060.0, "y": ROOF_Y, "z": 260.0, "half": 36.0, "tall": 160.0, "hp": 372 if s.players == 1 else 860, "dir": -1}
+	s.boss = {"x": 1060.0, "y": ROOF_Y, "z": 260.0, "half": 36.0, "tall": 160.0, "hp": 385 if s.players == 1 else 890, "dir": -1}
 	s.rest = 40
 	s.turn = 0
 	s.roof = true
@@ -74,6 +74,7 @@ func start() -> void:
 	s.hop_to = [0.0, 0.0]
 	s.end_from = [0.0, 0.0, 0.0]
 	s.drank = 0
+	s.lead = rand_int(0, 1)      # whose turn it is when both reach the cup together
 
 func moves() -> Dictionary:
 	return {
@@ -283,8 +284,9 @@ func boss_tick() -> void:
 				b.z = lerpf(s.from[2], 520.0, u)
 				if b.t % 12 == 1:
 					play("flap")
+			if b.t >= 31 and b.t <= 54:      # the eyes glide in to the point where the blow starts
+				b.x = lerpf(s.to[0], 50.0 if s.to[0] < 480.0 else 910.0, Kit.ease_out(Kit.span(b.t, 31, 52)))
 			if b.t == 31:
-				b.x = s.to[0]
 				b.y = s.lane
 				b.z = 56.0
 				b.dir = 1 if s.to[0] < 480.0 else -1
@@ -510,13 +512,18 @@ func _cup_tick(b: Dictionary) -> void:
 				cup.t = 0
 				play("clink")
 		"ready":
+			var near := []
 			for h in s.heroes:
 				if not h.st in ["down", "hurt", "cheer"] and absf(h.x - SILLS[cup.at]) < 42.0 and h.y < 386.0:
-					cup.st = "held"
-					cup.by = h.slot
-					cup.t = 0
-					play("clink")
-					break
+					near.append(h.slot)
+			if not near.is_empty():
+				cup.st = "held"
+				cup.by = near[0]
+				if near.size() > 1:
+					cup.by = s.lead
+					s.lead = 1 - s.lead
+				cup.t = 0
+				play("clink")
 		"held":
 			var holder: Dictionary = s.heroes[cup.by]
 			if holder.st == "down":
@@ -547,6 +554,8 @@ func boss_hurt(_kind: String, damage: int, _hero: Dictionary) -> int:
 func phase_changed(_phase: int) -> void:
 	s.strikes.clear()
 	var b: Dictionary = s.boss
+	if s.cup.st == "hers":        # the change of mood ends her coffee, and the next cup will come
+		_cup_done()
 	if b.st == "night":
 		b.x = clampf(b.x, 80.0, 880.0)
 		b.y = s.lane
@@ -678,6 +687,16 @@ func _houses(c: CanvasItem) -> void:
 		var wall: Color = WALLS[i]
 		var base := 356.0
 		var trim := Color("fbf3e4")
+		# the shadow it throws on the pavement, away from the sun
+		c.draw_colored_polygon(PackedVector2Array([Vector2(x - 36, base - 1), Vector2(x + 53, base - 1), Vector2(x + 82, base + 17), Vector2(x - 4, base + 17)]), Color(0.12, 0.05, 0.2, 0.34))
+		# its side: the wall and the end of the roof go back 18 px, darker, with the shade of the cornice
+		var side := PackedVector2Array([Vector2(x + 34, WALL_TOP - 12), Vector2(x + 52, WALL_TOP - 1), Vector2(x + 52, base - 9), Vector2(x + 34, base)])
+		c.draw_colored_polygon(side, wall.darkened(0.42))
+		c.draw_colored_polygon(PackedVector2Array([side[0], side[1], side[1] + Vector2(0, 17), side[0] + Vector2(0, 26)]), wall.darkened(0.6))
+		c.draw_colored_polygon(PackedVector2Array([side[3] - Vector2(0, 13), side[2] - Vector2(0, 11), side[2], side[3]]), trim.darkened(0.5))
+		c.draw_line(Vector2(x + 43, WALL_TOP + 30), Vector2(x + 43, base - 18), wall.darkened(0.52), 2)
+		c.draw_polyline(side, Kit.INK, 3)
+		c.draw_line(Vector2(x - 36, base + 1), Vector2(x + 36, base + 1), Color(0.1, 0.04, 0.16, 0.6), 4)
 		# a narrow old house front: pilasters, a cornice, a window with a stone sill
 		Kit.box(c, Rect2(x - 34, WALL_TOP, 68, base - WALL_TOP), wall, 3)
 		c.draw_rect(Rect2(x - 34, WALL_TOP, 68, 5), wall.lightened(0.2))
@@ -936,7 +955,7 @@ func _matinta(c: CanvasItem, b: Dictionary) -> void:
 		_dust(c, b)
 	var scale_x: float = p.sx * (1.0 + 0.05 * bird) * SIZE
 	var scale_y: float = p.sy * (1.0 - p.crouch) * SIZE
-	var base := Transform2D(p.angle * dir, Vector2.ZERO).scaled(Vector2(dir * scale_x, scale_y))
+	var base := Transform2D(p.angle, Vector2.ZERO).scaled(Vector2(dir * scale_x, scale_y))
 	base.origin = Vector2(b.x, b.y - b.z)
 	c.draw_set_transform_matrix(base)
 	_body(c, p, bird, wing, white, base)
