@@ -34,7 +34,7 @@ const GOLD_TINT := Color(1.0, 0.8, 0.32)   # the shared ball has no golden one: 
 const NUT_SIZE := 0.8   # the shared coconut, as wide as the score nuts were
 
 func info() -> Dictionary:
-	return {"kind": "bonus", "title": "Footvolley", "city": "fortaleza", "seconds": 24}
+	return {"kind": "bonus", "title": "Footvolley", "city": "fortaleza", "seconds": 24, "players": 4}
 
 func start() -> void:
 	if s.players == 1:
@@ -66,8 +66,72 @@ func start() -> void:
 	s.ball = {"x": 250.0, "y": 440.0, "z": 190.0, "vx": 0.0, "vy": 0.0, "vz": 0.0, "g": 0.4, "a": 0.0, "va": 0.0, "sq": 0.0, "to": -1,
 		"left": 0, "lx": 0.0, "ly": 0.0, "gold": false, "fx": 250.0, "fz": 190.0, "fy": 440.0, "gone": false, "full": 1}
 
+	s.luck = 0
+	s.court = [0, 1]     # three friends: who plays on the left and on the right
+	s.bench = -1         # and who waits
+	s.sat = 0
+	s.best = []
+	if s.players > 2:
+		s.luck = rand_int(0, 9999)          # places turn with each game
+		s.nuts = []
+		s.brain = []
+		for i in s.players:
+			s.nuts.append(0)
+			s.brain.append({})
+		if s.players == 3:
+			s.court = [int(s.luck) % 3, (int(s.luck) + 1 + int(s.luck / 3) % 2) % 3]
+			s.bench = 3 - int(s.court[0]) - int(s.court[1])
+			s.server = s.court[0]
+		else:
+			s.server = (4 - int(s.luck) % 4) % 4             # the one whose place is the first
+		for i in s.players:
+			var at := _home(i)
+			s.heroes[i].x = at.x
+			s.heroes[i].y = at.y
+			s.heroes[i].dir = int(face_of(i))
+
+const BENCH := Vector2(404, 384)
+
+## 0 the left half of the court, 1 the right one.
+func side(i: int) -> int:
+	if s.players == 3:
+		return 0 if i == s.court[0] or i == s.bench else 1
+	if s.players == 4:
+		return ((i + int(s.luck)) % 4) / 2
+	return i
+
 func face_of(i: int) -> float:
-	return 1.0 if i == 0 else -1.0
+	return 1.0 if side(i) == 0 else -1.0
+
+## Where he waits for the ball: two partners share their half, one at the net and one at the back.
+func _home(i: int) -> Vector2:
+	if i == s.bench:
+		return BENCH
+	if s.players == 4:
+		return Vector2(NET - face_of(i) * (138.0 if (i + int(s.luck)) % 2 else 312.0), 418.0 if (i + int(s.luck)) % 2 else 458.0)
+	return Vector2(NET - face_of(i) * 235.0, 440.0)
+
+## The partner of four, or himself.
+func _partner(i: int) -> int:
+	for k in s.players:
+		if s.players == 4 and k != i and side(k) == side(i):
+			return k
+	return i
+
+## Who must play the ball that i sends over: the other one; of two partners the one who did not play last.
+func _receiver(i: int) -> int:
+	if s.players < 3:
+		return 1 - i
+	if s.players == 3:
+		return s.court[1] if i == s.court[0] else s.court[0]
+	var a := -1
+	for k in 4:
+		if side(k) != side(i) and (a < 0 or int(s.heroes[k].get("touch", -99)) < int(s.heroes[a].get("touch", -99))):
+			a = k
+	return a
+
+func _many() -> int:
+	return maxi(s.players, 2)
 
 func tick(inputs: Array) -> void:
 	_dust()
@@ -79,7 +143,7 @@ func tick(inputs: Array) -> void:
 	s.dog = maxi(s.dog - 1, 0)
 	var b: Dictionary = s.ball
 	b.sq *= 0.82
-	for i in 2:
+	for i in _many():
 		var h: Dictionary = s.heroes[i]
 		var input := 0
 		if i < s.players:
@@ -89,6 +153,9 @@ func tick(inputs: Array) -> void:
 		if s.mode == "end":
 			input = 0
 		_move(h, i, input)
+	if s.players == 4 and s.mode != "end":
+		_part()
+	s.sat = s.sat + 1 if s.bench >= 0 else 0
 	match s.mode:
 		"serve":
 			_serve()
@@ -101,21 +168,96 @@ func tick(inputs: Array) -> void:
 			if s.mt >= 56:
 				if s.t >= PLAY:
 					_finish()
+				elif s.players == 3:
+					_change()
 				else:
 					s.mode = "serve"
 					s.mt = 0
-					s.server = 1 - int(s.last)   # who lost the point serves
+					if s.players < 3:
+						s.server = 1 - int(s.last)   # who lost the point serves
 					s.rally = 0
 					b.fx = b.x
 					b.fy = b.y
 					b.fz = b.z
 					b.gold = s.t >= GOLDEN
+		"change":
+			if s.mt >= 34:
+				s.mode = "serve"
+				s.mt = 0
+				s.rally = 0
+				b.fx = b.x
+				b.fy = b.y
+				b.fz = b.z
+				b.gold = s.t >= GOLDEN
 		"end":
 			_party()
+
+## Three friends: whoever dropped the ball leaps to the bench, and the one who waited leaps to his place and serves.
+func _change() -> void:
+	s.mode = "change"
+	s.mt = 0
+	var out: int = s.server
+	var in_: int = s.bench
+	s.court[side(out)] = in_
+	s.bench = out
+	s.server = in_
+	s.sat = 0
+	for i: int in [out, in_]:
+		_leap(i, _home(i))
+	play("whoosh")
+
+func _leap(i: int, to: Vector2) -> void:
+	var h: Dictionary = s.heroes[i]
+	h.st = "leap"
+	h.t = 0
+	h.x0 = h.x
+	h.y0 = h.y
+	h.x1 = to.x
+	h.y1 = to.y
+	h.air = -1
+
+## Partners never stand on the same point: they slide apart, both by the same.
+func _part() -> void:
+	for i in 4:
+		var k := _partner(i)
+		if k > i:
+			var a: Dictionary = s.heroes[i]
+			var b: Dictionary = s.heroes[k]
+			if absf(a.x - b.x) < 56.0 and absf(a.y - b.y) < 22.0:
+				var way := 1.0 if b.x > a.x or b.x == a.x and int(s.luck) % 2 == 0 else -1.0
+				a.x -= way * 1.8
+				b.x += way * 1.8
 
 func _move(h: Dictionary, i: int, input: int) -> void:
 	var f := face_of(i)
 	h.sand = maxf(float(h.sand) - (0.012 if h.st != "dive" else 0.0), 0.0)
+	if h.st == "leap":
+		h.t += 1
+		var u := Kit.span(h.t, 0, 30)
+		h.x = lerpf(h.x0, h.x1, u)
+		h.y = lerpf(h.y0, h.y1, u)
+		h.z = (70.0 + 0.16 * absf(h.x1 - h.x0)) * sin(u * PI)
+		h.dir = 1 if h.x1 > h.x0 else -1
+		if u >= 1.0:
+			h.st = "idle"
+			h.t = 0
+			h.z = 0.0
+			_spray(h.x, h.y, 5, 0.0)
+		return
+	if i == s.bench and s.mode != "end":
+		h.t += 1
+		if input & ~int(h.last) & (Kit.PUNCH | Kit.KICK | Kit.JUMP | Kit.GUARD):   # whoever waits may shout
+			h.shout = s.t
+			play("chest")
+		h.last = input
+		return
+	if s.players > 2 and h.st in ["win", "planted"]:
+		h.t += 1
+		var u := Kit.span(h.t, 0, 14)
+		h.x = lerpf(h.from, h.x1, u)
+		h.y = lerpf(h.y0, h.y1, u)
+		h.z = 60.0 * sin(u * PI) if h.st == "win" and absf(h.x1 - h.from) > 30.0 else 0.0
+		return
 	if h.st in ["win", "planted"]:
 		h.t += 1
 		if h.st == "planted":   # a big leap to the middle of his own half
@@ -164,7 +306,7 @@ func _move(h: Dictionary, i: int, input: int) -> void:
 		else:
 			Hero.step(h, input & ~Kit.PUNCH)
 	h.dir = int(f)
-	h.x = clampf(h.x, 44.0, NET - 52.0) if i == 0 else clampf(h.x, NET + 52.0, 916.0)
+	h.x = clampf(h.x, 44.0, NET - 52.0) if side(i) == 0 else clampf(h.x, NET + 52.0, 916.0)
 	h.y = clampf(h.y, FAR + 8.0, NEAR - 6.0)
 
 func _dive(h: Dictionary, i: int, input: int) -> void:
@@ -200,8 +342,14 @@ func _serve() -> void:
 		s.mt = 0
 
 func _touch() -> void:
+	var to: int = s.ball.to
+	_try_touch(to)
+	var help := _partner(to)          # his partner may help
+	if help != to and s.mode == "rally" and s.ball.to == to:
+		_try_touch(help)
+
+func _try_touch(i: int) -> void:
 	var b: Dictionary = s.ball
-	var i: int = b.to
 	var h: Dictionary = s.heroes[i]
 	var f := face_of(i)
 	if (b.x - NET) * f > 0.0:
@@ -230,9 +378,12 @@ func _touch() -> void:
 func _send(i: int, how: String, aim: int) -> void:
 	var b: Dictionary = s.ball
 	var f := face_of(i)
-	var o: Dictionary = s.heroes[1 - i]
+	var to := _receiver(i)
+	var o: Dictionary = s.heroes[to]
 	s.rally += 1
 	var quick := maxf(pow(0.965, s.rally - 1), 0.66)
+	if s.players == 3:          # somebody waits: these rallies speed up sooner
+		quick = maxf(pow(0.895, s.rally - 1), 0.5)
 	if s.t > PLAY:
 		quick *= 1.0 - 0.18 * Kit.span(s.t, PLAY, LIMIT)
 	var air: float = {"serve": 82.0, "kick": 66.0, "head": 48.0, "chest": 84.0, "dive": 88.0}[how]
@@ -288,7 +439,7 @@ func _send(i: int, how: String, aim: int) -> void:
 	b.full = int(time)
 	b.lx = goal.x
 	b.ly = goal.y
-	b.to = 1 - i
+	b.to = to
 	b.sq = 0.42
 	b.va = f * (0.3 if how != "chest" else -0.16)
 	s.hold = 4 if how == "head" else 3
@@ -299,7 +450,7 @@ func _send(i: int, how: String, aim: int) -> void:
 	if s.rally >= 6 and not b.gold:
 		b.gold = true
 		play("gold")
-	s.brain[1 - i] = _plan()
+	s.brain[to] = _plan()
 
 func _fly() -> void:
 	var b: Dictionary = s.ball
@@ -324,7 +475,9 @@ func _fly() -> void:
 func _land() -> void:
 	var b: Dictionary = s.ball
 	var loser: int = b.to
-	var w := 1 - loser
+	var w := _receiver(loser) if s.players > 2 else 1 - loser
+	if s.players > 2:
+		s.server = loser          # who dropped it serves; with three he goes out
 	var worth := 3 if b.gold else 1
 	_give(w, worth)
 	s.last = w
@@ -353,6 +506,8 @@ func _land() -> void:
 		h.dy = clampf((b.y - h.y) / 40.0, -1.0, 1.0)
 		play("whoosh")
 	Hero.cheer(s.heroes[w])
+	if s.players == 4:
+		Hero.cheer(s.heroes[_partner(w)])
 
 func _loose() -> void:
 	var b: Dictionary = s.ball
@@ -388,6 +543,9 @@ func _bang() -> void:
 
 func _give(w: int, n: int) -> void:
 	s.nuts[w] += n
+	if s.players == 4:           # partners share their points
+		s.nuts[_partner(w)] += n
+		s.score[_partner(w)] += n * 100
 	if w < s.players:
 		s.score[w] += n * 100
 	else:
@@ -396,6 +554,9 @@ func _give(w: int, n: int) -> void:
 func _finish() -> void:
 	s.mode = "end"
 	s.mt = 0
+	if s.players > 2:
+		_finish_many()
+		return
 	s.winner = -1 if s.nuts[0] == s.nuts[1] else (0 if s.nuts[0] > s.nuts[1] else 1)
 	play("fanfare")
 	for i in 2:
@@ -406,10 +567,46 @@ func _finish() -> void:
 		h.t = 0
 	s.ball.gone = s.winner == -1
 
+## Three and four: the best ones juggle, the others are planted; everybody has a place of his own.
+func _finish_many() -> void:
+	play("fanfare")
+	var top: int = s.nuts.max()
+	for i in s.players:
+		if s.nuts[i] == top:
+			s.best.append(i)
+	s.winner = -1 if s.best.size() == s.players else s.best[0]
+	var won := 0
+	var lost := 0
+	for i in s.players:
+		var h: Dictionary = s.heroes[i]
+		var good: bool = i in s.best
+		h.st = "win" if good else "planted"
+		h.t = 0
+		h.z = 0.0
+		h.from = h.x
+		h.y0 = h.y
+		if s.players == 4:
+			var back: bool = (i + int(s.luck)) % 2 == 0
+			h.x1 = NET - face_of(i) * (330.0 if back else 160.0)
+			h.y1 = 456.0 if back else 432.0
+		else:
+			h.x1 = [170.0, 350.0, 700.0][won] if good else [610.0, 780.0][lost]
+			h.y1 = 440.0 if (won if good else lost) % 2 == 0 else 456.0
+			h.dir = 1
+		won += int(good)
+		lost += int(not good)
+	s.bench = -1
+	s.ball.gone = s.winner == -1
+
 func _party() -> void:
 	if s.mt < 90 and s.mt % 3 == 0:
 		s.confetti.append(_flake(rand_float(60, 900), -10.0))
-	if s.mt == 14 and s.winner >= 0:
+	if s.players > 2 and s.mt == 14 and s.winner >= 0:
+		for i in s.players:
+			if not i in s.best:
+				_spray(s.heroes[i].x, s.heroes[i].y, 12, 0.0)
+		play("thud")
+	elif s.mt == 14 and s.winner >= 0:
 		var l: Dictionary = s.heroes[1 - int(s.winner)]
 		_spray(l.x, l.y, 20, 0.0)
 		play("thud")
@@ -469,13 +666,13 @@ func _think(p: int) -> int:
 	var b: Dictionary = s.ball
 	var f := face_of(p)
 	var out := 0
-	var want := Vector2(NET - f * 235.0, 440.0)
+	var want := _home(p)
 	var brain: Dictionary = s.brain[p]
 	if s.mode == "serve" and s.server == p:
 		return Kit.KICK if s.mt == 34 + p * 5 else 0
-	if s.mode != "rally":
+	if s.mode != "rally" and (s.players < 4 or s.mode != "point"):
 		return 0
-	if b.to == p and not brain.is_empty():
+	if s.mode == "rally" and b.to == p and not brain.is_empty():
 		if int(b.full) - int(b.left) < int(brain.wake):
 			return 0
 		var height: float = {"kick": 62.0, "head": 250.0, "chest": 118.0}[brain.how]
@@ -511,10 +708,16 @@ func draw(c: CanvasItem) -> void:
 	if s.mode == "rally":
 		_ring(c, b)
 	_dog(c)
-	for i in 2:
+	for i in _many():
 		_nuts(c, i)
+	if s.players == 4 and s.mode != "end":     # who belongs together: a ring on the sand, yellow on the left, white on the right
+		for i in 4:
+			c.draw_set_transform(Vector2(s.heroes[i].x, s.heroes[i].y + 2), 0.0, Vector2(1, 0.32))
+			c.draw_arc(Vector2.ZERO, 46, 0, TAU, 28, Kit.INK, 10)
+			c.draw_arc(Vector2.ZERO, 46, 0, TAU, 28, GOLD if side(i) == 0 else Color("ffffff"), 6)
+		c.draw_set_transform(Vector2.ZERO)
 	var order := [[437.0, 9]]
-	for i in 2:
+	for i in _many():
 		order.append([s.heroes[i].y, i])
 	if not b.gone and not (s.mode == "end"):
 		order.append([b.y + 1.0, 5])
@@ -527,6 +730,8 @@ func draw(c: CanvasItem) -> void:
 			_ball_in_play(c, b)
 		else:
 			_player(c, one[1])
+	if s.players > 2:
+		_marks(c)
 	for g in s.grains:
 		var at := Vector2(g.x, g.y - g.z)
 		c.draw_circle(at, g.r + 1.2, Color("8a5a3c"))
@@ -538,6 +743,17 @@ func draw(c: CanvasItem) -> void:
 		c.draw_set_transform(Vector2(k.x, k.y), (s.t + k.n) * 0.12, Vector2(1.0, 0.3 + 0.7 * absf(sin((s.t + k.n) * 0.09))))
 		c.draw_rect(Rect2(-6, -4, 12, 8), col)
 	c.draw_set_transform(Vector2.ZERO)
+
+## Three and four: an arrow in his colour over each head at the start, and later over the one whose ball it is.
+func _marks(c: CanvasItem) -> void:
+	for i in s.players:
+		var h: Dictionary = s.heroes[i]
+		var mine: bool = s.mode == "rally" and s.ball.to == i or s.mode == "serve" and s.server == i
+		if s.t < 100 and s.mode != "end" or mine and s.mode != "end":
+			var high := 206.0 if i != s.bench else 132.0
+			var tip := Vector2(h.x, h.y - h.z - high - 6.0 * absf(sin(s.t * 0.15)))
+			var k := 1.5 if mine else 1.0
+			Kit.shape(c, PackedVector2Array([tip, tip + Vector2(-13, -20) * k, tip + Vector2(13, -20) * k]), Hero.CLOTH[i])
 
 func _court(c: CanvasItem) -> void:
 	var edge := PackedVector2Array()
@@ -647,6 +863,9 @@ func _ball(c: CanvasItem, at: Vector2, a: float, sq: float, way: float, gold: bo
 ## Green coconuts lined up behind the court say who is ahead.
 func _nuts(c: CanvasItem, i: int) -> void:
 	var f := face_of(i)
+	if s.players > 2:
+		_nuts_of_many(c, i)
+		return
 	for n in mini(s.nuts[i], 11):
 		var fresh: bool = i == int(s.last) and s.mode == "point" and n >= s.nuts[i] - (3 if s.ball.gold else 1)
 		var drop := Kit.overshoot(Kit.span(s.mt, 6 + 5 * (n % 3), 22 + 5 * (n % 3))) if fresh else 1.0
@@ -658,6 +877,51 @@ func _nuts(c: CanvasItem, i: int) -> void:
 		# a ribbon in the colour of the player on the stem, as the coloured stem said before whose nuts these are
 		c.draw_line(at + Vector2(-5, -28), at + Vector2(8, -31), Kit.INK, 7)
 		c.draw_line(at + Vector2(-4, -28.2), at + Vector2(7, -30.8), Hero.CLOTH[i].lightened(0.2), 4)
+
+## With three each has his own row; with four each side has one, with a ribbon for each partner.
+func _nuts_of_many(c: CanvasItem, i: int) -> void:
+	if s.players == 4 and _partner(i) < i:
+		return
+	for n in mini(s.nuts[i], 11 if s.players == 4 else 9):
+		var fresh: bool = side(i) == side(s.last) and i != s.bench and s.mode == "point" and n >= s.nuts[i] - (3 if s.ball.gold else 1)
+		var drop := Kit.overshoot(Kit.span(s.mt, 6 + 5 * (n % 3), 22 + 5 * (n % 3))) if fresh else 1.0
+		if drop <= 0.02:
+			continue
+		var at := Vector2(NET - face_of(i) * (404.0 - n * 31.0), 378.0)
+		if s.players == 3:
+			at.x = [60.0, 214.0, 640.0][i] + n * 17.0 + (12.0 if n > 4 else 0.0)
+			at.y = 376.0 + 5.0 * (n % 2)
+		at.y -= 120.0 * (1.0 - drop)
+		Kit.shadow(c, at + Vector2(0, 3), 28)
+		Kit.Art.put(c, "beach", "coconut", at + Vector2(0, 1), Color.WHITE, NUT_SIZE)
+		for k in 2 if s.players == 4 else 1:
+			var col: Color = Hero.CLOTH[i if k == 0 else _partner(i)]
+			var up := Vector2(0, -8.0 * k)
+			c.draw_line(at + Vector2(-5, -28) + up, at + Vector2(8, -31) + up, Kit.INK, 7)
+			c.draw_line(at + Vector2(-4, -28.2) + up, at + Vector2(7, -30.8) + up, col.lightened(0.2), 4)
+
+## Whoever waits sits on the sand and counts his points on his fingers.
+func _sitting(c: CanvasItem, h: Dictionary, i: int) -> void:
+	var at := Vector2(h.x, h.y)
+	var loud := Kit.swell(Kit.span(s.t - int(h.get("shout", -99)), 0, 22))
+	var p := Body.stand()
+	var b := 1.5 * sin(s.t * 0.09)
+	p.hip = Vector2(-10, 20)
+	p.chest = Vector2(-16, 66 + b)
+	p.head = Vector2(-8, 96 + b + 7.0 * loud)
+	p.foot_a = Vector2(52, 8)
+	p.foot_b = Vector2(44, 8)
+	p.hand_a = Vector2(26, 92 + b + 34.0 * loud)
+	p.hand_b = Vector2(-46, 12).lerp(Vector2(-40, 128), loud)
+	Kit.shadow(c, at + Vector2(10, 2), 120)
+	var ball: Dictionary = s.ball
+	var gaze := (Vector2(ball.x, ball.y - ball.z) - at + Vector2(0, 96)).normalized()
+	Body.paint(c, at, 1.0, p, {"slot": i, "face": "joy" if loud > 0.0 else "calm", "eye": gaze, "clock": s.t, "drag": 0.0, "sand": h.sand}, 0.0, Vector2.ONE)
+	var hand := at + Vector2(p.hand_a.x, -p.hand_a.y)
+	for n in mini(s.nuts[i], 5):
+		var way := Vector2.from_angle(-PI * 0.5 + (n - 2) * 0.42)
+		c.draw_line(hand + way * 6, hand + way * 21, Kit.INK, 8)
+		c.draw_line(hand + way * 6, hand + way * 20, Body.SKIN[i], 4.5)
 
 ## The caramel dog of every Brazilian beach: it watches the ball and gives its opinion.
 func _dog(c: CanvasItem) -> void:
@@ -688,10 +952,13 @@ func _dog(c: CanvasItem) -> void:
 
 func _player(c: CanvasItem, i: int) -> void:
 	var h: Dictionary = s.heroes[i]
+	if i == s.bench and h.st != "leap":
+		_sitting(c, h, i)
+		return
 	var t: float = h.t
 	var b: Dictionary = s.ball
 	var at := Vector2(h.x, h.y - h.z)
-	var f := face_of(i)
+	var f := face_of(i) if s.players < 3 or h.st != "leap" and s.mode != "end" else float(h.dir)
 	var p := Body.stand(1.6 * sin(s.t * 0.09 + i * 2))
 	var gaze := (Vector2(b.x, b.y - b.z) - at + Vector2(0, 160)).normalized()
 	gaze.x *= f
@@ -757,6 +1024,14 @@ func _player(c: CanvasItem, i: int) -> void:
 			p.hand_b = Vector2(-26, 182 + 14 * hop)
 			look.face = "joy"
 			look.drag = 10.0 * cos(t * 0.17)
+		"leap":
+			var rise := sin(Kit.span(t, 0, 30) * PI)
+			p.foot_a = Vector2(26, 5 + 30 * rise)
+			p.foot_b = Vector2(-34, 5 + 24 * rise)
+			p.hand_a = Vector2(34, 116 + 60 * rise)
+			p.hand_b = Vector2(-34, 116 + 60 * rise)
+			look.face = "joy" if i != s.bench else "ouch"
+			look.drag = 14.0 * rise
 		"dive":
 			f = h.dx
 			_dive_pose(p, t, look)
