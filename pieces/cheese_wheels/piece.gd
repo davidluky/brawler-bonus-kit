@@ -34,6 +34,7 @@ const STEP3 := 840
 const LAST_SPAWN := 1110
 const CREAK_AT := 1140
 const GIANT_AT := 1200
+const WAY_ROUND := 482.0          # the depth at which they walk round the fallen giant
 const PLAY_MAX := 1740
 const ENDING := 170
 const RAMP_FOOT := 700.0
@@ -52,6 +53,8 @@ const BIG_R := 32.0
 const GR := 100.0                 # the giant: 200 px, taller than a fighter (182)
 const GIANT_X := 868.0
 const GIANT_Y := 420.0
+const ASIDE := 12                 # ticks of the side step of a fighter squeezed against the end of the street
+const GUARD_LEAST := 1.0          # a guard cannot slow the giant below this
 const PUSH_GAP := 50.0            # a pusher stands this far before the face of the giant
 const LANES := [374.0, 404.0, 436.0, 466.0]
 
@@ -100,6 +103,8 @@ func start() -> void:
 	s.end_done = false   # a hit-stop may cover the tick of an event: every event is ">=" with its own flag
 	s.crack_done = false
 	s.steps_done = 0
+	s.creaks = 0         # creaks of the warning already heard
+	s.aside = [[0, 0.0, 0.0], [0, 0.0, 0.0]]   # a side step out of the way of the giant: [ticks left, from y, to y]
 	s.places = []       # where each player cheers at the end
 	s.giant = {"st": "cart", "x": GIANT_X, "y": CART_Y, "z": 55.0, "vx": 0.0, "vz": 0.0, "a": 0.4, "spin": 0.0, "t": 0, "hit": 0,
 		"squash": 0.0, "pts": 0.0, "slot_pts": [0.0, 0.0], "r": GR}
@@ -145,7 +150,10 @@ func tick(inputs: Array) -> void:
 		_places()
 	for i in s.players:
 		var h: Dictionary = s.heroes[i]
-		Hero.step(h, _walk_home(i) if over else int(inputs[i]))
+		Hero.step(h, _walk_home(i) if over else int(inputs[i]) if s.aside[i][0] == 0 else 0)
+		if s.aside[i][0] > 0:
+			s.aside[i][0] -= 1
+			h.y = lerpf(s.aside[i][1], s.aside[i][2], Kit.ease_io(1.0 - float(s.aside[i][0]) / ASIDE))
 		h.x = minf(h.x, HERO_MAX_X)
 	_gate()
 	_spawn()
@@ -194,11 +202,21 @@ func _walk_home(i: int) -> int:
 		return 0
 	var aim: Array = s.places[i]
 	var out := 0
+	var g: Dictionary = s.giant
+	if g.st in ["wobble", "flat"] and (float(h.x) - g.x) * (float(aim[0]) - g.x) < 0.0 and absf(float(h.x) - float(aim[0])) > 8.0:
+		var past: bool = (float(aim[0]) - float(h.x)) * (float(h.x) - g.x) > 0.0
+		if not past and (float(h.y) >= WAY_ROUND - 4.0 or absf(float(h.x) - g.x) > GR + 60.0):   # the giant lies in between: round it, on the near side
+			out = Kit.RIGHT if float(aim[0]) > float(h.x) else Kit.LEFT
+		if float(h.y) < WAY_ROUND - 4.0:
+			out |= Kit.DOWN
+		return out
+	if g.st in ["wobble", "flat"] and absf(float(h.x) - g.x) < GR + 20.0 and absf(float(aim[0]) - float(h.x)) > 4.0:   # past the middle: clear of it first, then into depth
+		return Kit.RIGHT if float(aim[0]) > float(h.x) else Kit.LEFT
 	if absf(float(aim[0]) - float(h.x)) > 4.0:
 		out |= Kit.RIGHT if float(aim[0]) > float(h.x) else Kit.LEFT
 	if absf(float(aim[1]) - float(h.y)) > 4.0:
 		out |= Kit.DOWN if float(aim[1]) > float(h.y) else Kit.UP
-	if h.st in ["idle", "walk"] and (out == 0 or s.t - int(s.end_t) > 60):
+	if h.st in ["idle", "walk"] and (out == 0 or s.t - int(s.end_t) > 110):
 		Hero.cheer(h)
 		return 0
 	return out
@@ -499,6 +517,7 @@ func _bumps() -> void:
 	for w in s.wheels:
 		if w.st != "roll" or w.vx >= 0.0 or w.z > 10.0 or w.x > RAMP_FOOT:
 			continue
+		var bonked := false      # a big one goes through everybody in its way, and loses speed once
 		for h in s.heroes:
 			if h.blink > 0 or h.st in ["down", "cheer"]:
 				continue
@@ -507,8 +526,10 @@ func _bumps() -> void:
 			if w.k == "big":
 				Hero.hurt(h, 0, w.x)
 				play("bonk")
-				w.vx *= 0.85
-				w.vz = 2.5
+				if not bonked:
+					w.vx *= 0.85
+					w.vz = 2.5
+				bonked = true
 				s.hold = 3
 				s.shake = 5
 				s.pops.append({"x": float(h.x) + 10.0, "y": float(h.y) - 50.0, "t": 0, "txt": "", "size": 0, "gold": false})
@@ -518,7 +539,7 @@ func _bumps() -> void:
 				w.t = 0
 				w.vx = 2.8
 				w.vz = 3.6
-			break
+				break
 
 # ---------------------------------------------------------------- the giant
 
@@ -530,7 +551,8 @@ func _giant(inputs: Array, over: bool) -> void:
 	s.push = [false, false]
 	match g.st:
 		"cart":
-			if s.t >= CREAK_AT and (s.t - CREAK_AT) % 22 == 0:
+			if s.t >= CREAK_AT + 22 * int(s.creaks) and s.t < GIANT_AT:
+				s.creaks += 1
 				play("creak")
 				s.cart_jolt = 6
 			if s.t >= GIANT_AT:
@@ -652,6 +674,8 @@ func _pushers(g: Dictionary, inputs: Array, over: bool, live: bool) -> Array:
 	var each: float = 1.0 if s.players == 1 else 0.6   # two pushers each push less, so the fight with the giant lasts as long
 	for i in s.players:
 		var h: Dictionary = s.heroes[i]
+		if s.aside[i][0] > 0:
+			continue
 		if absf(float(h.y) - g.y) > 58.0 or float(h.x) < face - 4.0 or float(h.x) > face + 40.0:
 			continue
 		h.x = minf(float(h.x), face)
@@ -662,7 +686,10 @@ func _pushers(g: Dictionary, inputs: Array, over: bool, live: bool) -> Array:
 		if pushing:
 			if not striking:
 				s.push[i] = true
-				if live:
+				if live and (h.st == "guard" or input & Kit.RIGHT == 0):   # the guard only holds his place: slower, no points, and it never stops the giant
+					if -float(g.vx) > GUARD_LEAST:
+						brake += 0.006 * each
+				elif live:
 					brake += 0.016 * each
 					who[i] += 0.016 * each
 					if g.t % 5 == i:
@@ -685,7 +712,11 @@ func _pushers(g: Dictionary, inputs: Array, over: bool, live: bool) -> Array:
 			Hero.hurt(h, 0, g.x)
 			play("bonk")
 		if float(h.x) < 40.0 and live:   # squeezed against the end of the street: out of the way
-			h.y = 362.0 if g.y > 420.0 else 480.0
+			var to := 362.0 if float(h.y) < g.y else 480.0
+			for j in s.players:      # never on top of the friend
+				if j != i and float(s.heroes[j].x) < 110.0 and absf((float(s.aside[j][2]) if s.aside[j][0] > 0 else float(s.heroes[j].y)) - to) < 30.0:
+					to = 842.0 - to
+			s.aside[i] = [ASIDE, float(h.y), to]
 	if not s.push[0]:
 		s.skid_now[0] = -1
 	if not s.push[1]:
@@ -697,6 +728,8 @@ func _skid(i: int, x: float, y: float) -> void:
 	if k < 0 or k >= s.skids.size():
 		if s.skids.size() >= 8:
 			s.skids.pop_front()
+			for j in 2:      # the list has moved: so do the marks being drawn
+				s.skid_now[j] = maxi(int(s.skid_now[j]) - 1, -1)
 		s.skids.append([x, x, y])
 		s.skid_now[i] = s.skids.size() - 1
 	else:

@@ -118,3 +118,15 @@ The shared drawings above, a pushing pose for the fighters, and a look at whethe
 - When both players kick the same wheel on the same tick, a fair draw says whose it is, instead of the first in the loop.
 - At the end each player walks to a place of their own beside the flat wheel, one behind the other, before they cheer.
 - In pairs the bot splits the street by depth (far lanes, near lanes) instead of standing one behind the other in x.
+
+## Third round of repairs (cards/repairs_3.md)
+
+1. The guard only holds his place: it slows the giant a little, never under 1 px per tick, and gives no points. *Proof:* one or two who only guard: 0 points and the giant rolls away. The bot still stops it (about 3300 points).
+2. Squeezed at the left end, a fighter steps aside in 12 ticks, away from his friend. *Proof:* largest change of depth in one tick 5.0 px, and the two never came closer than 40 px.
+3. The big red wheel hits everybody in its way. *Proof:* 10 of 10.
+4. When the oldest skid mark leaves, both indexes move with the list. Read, not measured.
+5. At the end they walk round the fallen giant on the near side. *Proof:* 10 falls near the left end: no tick inside the giant, and both cheer.
+6. The creaks are counted, so a freeze cannot skip one.
+
+Weak point: in item 2 the side step uses the walking drawing; there is no drawing of a roll.
+`check` GREEN, film looked at (one picture per second). Not played by hand, sounds not listened to.
