@@ -1,0 +1,66 @@
+{
+ "city": "salvador",
+ "panel": 2,
+ "defects": [
+  {
+   "kind": "mirrored copy",
+   "box": [
+    0,
+    519,
+    129,
+    193
+   ],
+   "what": "the stones of the two panels lay half transparent and mirrored over each other at seam 1-2; solved back to the two clean roads, joined along the joints of the stones"
+  },
+  {
+   "kind": "broken outline",
+   "box": [
+    0,
+    700,
+    379,
+    24
+   ],
+   "what": "the last rows of the road are vertical smears, a jagged border; whole stones again"
+  },
+  {
+   "kind": "mirrored copy",
+   "box": [
+    2085,
+    519,
+    87,
+    205
+   ],
+   "what": "the stones and the light spots of the road are mirrored around seam 2-3"
+  },
+  {
+   "kind": "mirrored copy",
+   "box": [
+    0,
+    324,
+    76,
+    195
+   ],
+   "what": "the big vase and the small one beside it lay half transparent and mirrored over seam 1-2; solved back to the two clean drawings: both plants whole, no ghosts"
+  },
+  {
+   "kind": "seam",
+   "box": [
+    2156,
+    0,
+    16,
+    187
+   ],
+   "what": "the iron arch of the market hall dissolves into the house over seam 2-3; the hall ends in a pier of its own stone"
+  },
+  {
+   "kind": "seam",
+   "box": [
+    0,
+    0,
+    48,
+    116
+   ],
+   "what": "the crown of the yellow tree is cut by a straight line at seam 1-2; whole flowers and leaves of the same tree lie over the cut"
+  }
+ ]
+}

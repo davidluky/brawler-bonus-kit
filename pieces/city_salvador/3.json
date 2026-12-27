@@ -1,0 +1,36 @@
+{
+ "city": "salvador",
+ "panel": 3,
+ "defects": [
+  {
+   "kind": "mirrored copy",
+   "box": [
+    0,
+    519,
+    330,
+    205
+   ],
+   "what": "the stones and the light spots of the road are mirrored around seam 2-3"
+  },
+  {
+   "kind": "seam",
+   "box": [
+    0,
+    0,
+    26,
+    187
+   ],
+   "what": "the iron arch of the market hall dissolves into the house over seam 2-3; the hall ends in a pier of its own stone"
+  },
+  {
+   "kind": "floating thing",
+   "box": [
+    1710,
+    131,
+    12,
+    10
+   ],
+   "what": "the string of small flags is broken between two flags; joined"
+  }
+ ]
+}
